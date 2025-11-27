@@ -1,0 +1,6 @@
+TEMAC_IP_block_sync_block.vhd,vhdl,xil_defaultlib,../../../ip/TEMAC_IP/synth/common/TEMAC_IP_block_sync_block.vhd,
+TEMAC_IP_clk_en_gen.vhd,vhdl,xil_defaultlib,../../../ip/TEMAC_IP/synth/TEMAC_IP_clk_en_gen.vhd,
+TEMAC_IP_rgmii_v2_0_if.vhd,vhdl,xil_defaultlib,../../../ip/TEMAC_IP/synth/physical/TEMAC_IP_rgmii_v2_0_if.vhd,
+TEMAC_IP_block.vhd,vhdl,xil_defaultlib,../../../ip/TEMAC_IP/synth/TEMAC_IP_block.vhd,
+TEMAC_IP.vhd,vhdl,xil_defaultlib,../../../ip/TEMAC_IP/synth/TEMAC_IP.vhd,
+glbl.v,Verilog,xil_defaultlib,glbl.v

@@ -1,0 +1,2 @@
+axis_interconnect_8_512.v,verilog,xil_defaultlib,../../../ip/axis_interconnect_8_512/sim/axis_interconnect_8_512.v,incdir="$ref_dir/../../../ipstatic/hdl"incdir="../../../ipstatic/hdl"
+glbl.v,Verilog,xil_defaultlib,glbl.v

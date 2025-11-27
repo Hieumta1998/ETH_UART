@@ -1,0 +1,6 @@
+verilog xil_defaultlib --include "../../../ipstatic/hdl" \
+"../../../ip/axis_interconnect_8_512/sim/axis_interconnect_8_512.v" \
+
+verilog xil_defaultlib "glbl.v"
+
+nosort

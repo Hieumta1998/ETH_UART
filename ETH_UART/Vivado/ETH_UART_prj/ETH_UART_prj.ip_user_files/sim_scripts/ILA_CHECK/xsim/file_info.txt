@@ -1,0 +1,2 @@
+ILA_CHECK.vhd,vhdl,xil_defaultlib,../../../../ETH_UART_prj.srcs/sources_1/ip/ILA_CHECK/sim/ILA_CHECK.vhd,incdir="../../../../ETH_UART_prj.srcs/sources_1/ip/ILA_CHECK/hdl/verilog"
+glbl.v,Verilog,xil_defaultlib,glbl.v

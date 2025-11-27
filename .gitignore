@@ -1,0 +1,304 @@
+# ==========================================
+# VIVADO & XILINX FPGA PROJECT FILES
+# ==========================================
+# Vivado Project Files
+*. xpr
+*.xise
+*. ise
+*.ipf
+*.ip_log
+
+# Vivado Build Artifacts
+vivado*. log
+vivado*.str
+vivado*.ini
+. Xil/
+. cache/
+.hw/
+.ip_user_files/
+.sim/
+
+# Vivado Generated Files
+*.edf
+*.ngc
+*.ncd
+*.net
+*.map
+*.mrp
+*.ngm
+*.xdl
+*.xnf
+*.edif
+
+# Vivado Simulation Files
+xsim. dir/
+*. pb
+*.jou
+*.rpt
+*.xml
+webtalk.log
+webtalk.jou
+
+# Vivado Implementation Files
+*.bit
+*.bitstream
+*.bin
+*.mcs
+*.prom
+*.cfi
+*.cfp
+
+# Vivado Source Files (Backup)
+*.vhd~
+*.vhdl~
+*.sv~
+*.v~
+
+# Vivado Constraint Files
+*.xdc~
+*.ucf~
+
+# ==========================================
+# QT CREATOR & C++ PROJECT FILES
+# ==========================================
+# Qt Creator IDE Files
+*.pro.user
+*. pro.user.*
+*.qmlproject. user
+*.qmlproject.user.*
+. qmake.stash
+*. o
+*.a
+*.so
+*.so.*
+*.dylib
+
+# Qt build directories
+build-*/
+debug/
+release/
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+
+# Qt Creator project files
+CMakeLists.txt. user
+CMakeLists.txt.user.*
+
+# Qt Generated UI files
+ui_*.h
+
+# MOC and RCC output
+moc_*.cpp
+rcc_*.cpp
+qrc_*.cpp
+
+# Qt build output
+object_script.*. Release
+object_script.*.Debug
+
+# ==========================================
+# C++ BUILD & COMPILATION ARTIFACTS
+# ==========================================
+# Object files
+*.o
+*.obj
+*. elf
+*.gch
+*.pch
+
+# Libraries
+*.a
+*.lib
+*.la
+*. lo
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+
+# Executables
+*.exe
+*.out
+*.app
+*.com
+*.class
+
+# ==========================================
+# CMAKE BUILD SYSTEM
+# ==========================================
+CMakeFiles/
+cmake_install. cmake
+CMakeCache.txt
+CTestTestfile.cmake
+Makefile
+install_manifest.txt
+*. cmake
+**/CMake/
+
+# ==========================================
+# IDEs & EDITORS
+# ==========================================
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# Visual Studio
+.vs/
+*.sln. DotSettings
+*.vcxproj. user
+
+# Qt Creator
+. qtcreator/
+. qtcreator.user
+.qtcreator.user.*
+
+# Sublime Text
+*.sublime-workspace
+*. sublime-project
+
+# Gedit
+*~
+. gedit*
+
+# Nano
+. nano_history
+
+# Vim
+[._]*. s[a-w][a-z]
+[._]s[a-w][a-z]
+*.un~
+Session.vim
+.netrwhist
+*~
+. swp
+. swo
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# JetBrains IDEs
+. idea/
+*. iml
+*. iws
+*. ipr
+*.idl
+
+# ==========================================
+# DEBUGGING & PROFILING
+# ==========================================
+*. gdb_history
+*.debug
+*.debuginfo
+*.dSYM/
+*.su
+*.gch
+*.gmon.out
+prof. txt
+
+# ==========================================
+# DEPENDENCY & PACKAGE MANAGEMENT
+# ==========================================
+# Conan
+conaninfo.txt
+conanbuildinfo.cmake
+
+# Vcpkg
+vcpkg_installed/
+*. vcpkg-configuration.json
+
+# sloccount output
+*.sloc
+
+# ==========================================
+# DOCUMENTATION & BUILD ARTIFACTS
+# ==========================================
+# Doxygen
+docs/html/
+docs/latex/
+docs/xml/
+docs/rtf/
+docs/man/
+
+# Sphinx documentation
+docs/_build/
+
+# ==========================================
+# OS-SPECIFIC FILES
+# ==========================================
+# macOS
+.DS_Store
+. AppleDouble
+.LSOverride
+._*
+. Spotlight-V100
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine. donotpresent
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.lnk
+*.exe. manifest
+
+# Linux
+. directory
+.nfs*
+*~
+
+# ==========================================
+# TEMPORARY & BACKUP FILES
+# ==========================================
+*. bak
+*.tmp
+*.temp
+*.backup
+*. orig
+*. rej
+*.patch. bak
+*.swp
+*.swo
+*~
+. DS_Store
+*. stackdump
+*. lnk
+
+# ==========================================
+# VERSION CONTROL & MERGE ARTIFACTS
+# ==========================================
+*.orig
+*. rej
+. merge*
+MERGE_*
+
+# ==========================================
+# PROJECT-SPECIFIC
+# ==========================================
+# Build output directories
+/bin/
+/lib/
+/dist/
+/output/
+/artifacts/
+
+# Vivado Project Specific
+**/. Xil/
+**/vivado*. log
+**/vivado_*_*_*. rpt
+
+# Qt Specific
+moc_predefs.h
+. qmake.stash.user
+
+# Ethernet/UART specific (optional)
+*.hex
+*. elf
+*.map
+*.lst
