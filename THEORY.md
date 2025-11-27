@@ -1,4 +1,4 @@
-# Theory and Concepts
+# Theory and Concepts - In-Depth Technical Guide
 
 **Author:** TRI HIEU LE  
 **Project:** ETH_UART Converter
@@ -10,252 +10,718 @@
 ## Table of Contents
 
 1. [Introduction](#1-introduction)
-2. [Ethernet Protocol](#2-ethernet-protocol)
-3. [UART Protocol](#3-uart-protocol)
+2. [Ethernet Protocol Deep Dive](#2-ethernet-protocol-deep-dive)
+3. [UART Protocol Deep Dive](#3-uart-protocol-deep-dive)
 4. [RS-422 Standard](#4-rs-422-standard)
-5. [FPGA-Based Converter Design](#5-fpga-based-converter-design)
-6. [Project Implementation](#6-project-implementation)
-7. [Performance Considerations](#7-performance-considerations)
+5. [FPGA Architecture](#5-fpga-architecture)
+6. [Project Module Analysis](#6-project-module-analysis)
+7. [Data Flow Analysis](#7-data-flow-analysis)
+8. [Clock Domain Management](#8-clock-domain-management)
+9. [Flow Control Mechanisms](#9-flow-control-mechanisms)
+10. [Performance Analysis](#10-performance-analysis)
 
 ---
 
 ## 1. Introduction
 
-Communication protocol converters are essential devices in industrial automation, embedded systems, and IoT applications. They bridge different communication standards, enabling legacy devices to connect with modern networks.
+### 1.1 Purpose of Protocol Converters
 
-This document explains the theoretical foundations of the ETH_UART converter project, covering Ethernet and UART protocols, the advantages of FPGA implementation, and how the project architecture maps to these concepts.
+Protocol converters bridge different communication standards, enabling:
+- Legacy device integration with modern networks
+- Industrial automation connectivity
+- Remote monitoring and control
+- Data acquisition from diverse sources
 
-## 2. Ethernet Protocol
+### 1.2 Why FPGA for Protocol Conversion?
 
-### 2.1 Overview
+| Feature | FPGA Advantage | MCU Limitation |
+|---------|----------------|----------------|
+| Parallel Processing | True hardware parallelism | Sequential execution |
+| Timing Precision | Nanosecond accuracy | Microsecond accuracy |
+| Latency | Sub-microsecond | Milliseconds (with OS) |
+| Throughput | Multiple Gbps | Limited by CPU |
+| Determinism | Guaranteed timing | OS interrupts affect timing |
 
-Ethernet is the predominant wired local area network (LAN) technology. It operates at the Data Link Layer (Layer 2) and Physical Layer (Layer 1) of the OSI model.
+### 1.3 Project Scope
+
+This project implements:
+- Gigabit Ethernet MAC with RGMII interface
+- Dynamic UART TX/RX with configurable parameters
+- UDP/IP packet processing
+- Remote configuration protocol
+- Hardware flow control
+
+---
+
+## 2. Ethernet Protocol Deep Dive
+
+### 2.1 OSI Model Context
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Layer 7: Application  │ User data, configuration commands  │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 6: Presentation │ (Not used in this project)         │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 5: Session      │ (Not used in this project)         │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 4: Transport    │ UDP - Ports 0xCC (config), 0xDD    │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 3: Network      │ IP - Address 192.168.1.10          │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 2: Data Link    │ Ethernet MAC - D0:D0:D0:D0:D0:D0   │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 1: Physical     │ RGMII - 1 Gbps, RTL8211 PHY        │
+└─────────────────────────────────────────────────────────────┘
+```
 
 ### 2.2 Ethernet Frame Structure
 
 ```
-┌─────────┬─────────┬───────────┬───────────┬──────────────┬────────┬───────┐
-│Preamble │  SFD    │ Dest MAC  │ Src MAC   │  EtherType   │Payload │  FCS  │
-│ 7 bytes │ 1 byte  │ 6 bytes   │ 6 bytes   │   2 bytes    │46-1500 │4 bytes│
-└─────────┴─────────┴───────────┴───────────┴──────────────┴────────┴───────┘
+┌────────┬─────┬──────────┬──────────┬───────────┬─────────────┬───────┐
+│Preamble│ SFD │ Dest MAC │ Src MAC  │ EtherType │   Payload   │  FCS  │
+│7 bytes │1 B  │ 6 bytes  │ 6 bytes  │  2 bytes  │ 46-1500 B   │4 bytes│
+└────────┴─────┴──────────┴──────────┴───────────┴─────────────┴───────┘
+         │                           │
+         │     802.3 Ethernet Header │
+         └───────────────────────────┘
+
+Field Details:
+- Preamble: 10101010... pattern for clock synchronization
+- SFD (Start Frame Delimiter): 10101011, marks frame start
+- Dest MAC: Destination hardware address (6 bytes)
+- Src MAC: Source hardware address (6 bytes)
+- EtherType: 0x0800 for IPv4
+- Payload: IP packet (contains UDP datagram)
+- FCS: Frame Check Sequence (CRC-32)
 ```
 
-### 2.3 RGMII Interface
-
-RGMII (Reduced Gigabit Media Independent Interface) is used between MAC and PHY:
-
-- 4-bit data bus (DDR - both clock edges)
-- 125MHz clock for 1Gbps operation
-- 8 bits per clock cycle due to DDR
+### 2.3 IP Header Structure
 
 ```
-MAC (FPGA) ◄─────────────────────────────────► PHY (RTL8211)
-           │  TXC, TXD[3:0], TX_CTL  ──────►  │
-           │  RXC, RXD[3:0], RX_CTL  ◄──────  │
+ 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+├─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┤
+│Version│  IHL  │    ToS    │          Total Length             │
+├───────────────────────────┼───────────────────────────────────┤
+│         Identification    │Flags│      Fragment Offset        │
+├───────────────────────────┼─────┴─────────────────────────────┤
+│    TTL    │   Protocol    │         Header Checksum           │
+├───────────────────────────────────────────────────────────────┤
+│                       Source IP Address                       │
+├───────────────────────────────────────────────────────────────┤
+│                    Destination IP Address                     │
+└───────────────────────────────────────────────────────────────┘
+
+Key Fields for This Project:
+- Version: 4 (IPv4)
+- Protocol: 17 (UDP)
+- Source IP: PC address (e.g., 192.168.1.100)
+- Dest IP: FPGA address (192.168.1.10)
 ```
 
-### 2.4 UDP/IP Stack
-
-This project uses UDP over IP for simplicity and low latency:
-
-**Port Assignments:**
-
-| Port | Function |
-|------|----------|
-| 0x00CC (204) | Configuration commands |
-| 0x00DD (221) | Data transfer |
-
-## 3. UART Protocol
-
-### 3.1 Overview
-
-UART (Universal Asynchronous Receiver/Transmitter) is a serial protocol that transmits data bit by bit without a shared clock signal.
-
-### 3.2 UART Frame Format
+### 2.4 UDP Header Structure
 
 ```
-Idle ─┐   ┌─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬────────┐   ┌─ Idle
-      │   │Start│ D0  │ D1  │ D2  │ ... │ Dn  │Parity│ Stop│        │   │
-      └───┘     │     │     │     │     │     │      │     │        └───┘
-           Bit Period = 1/Baud Rate
+ 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+├─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┴─┤
+│          Source Port          │       Destination Port        │
+├───────────────────────────────┼───────────────────────────────┤
+│            Length             │           Checksum            │
+└───────────────────────────────┴───────────────────────────────┘
+
+Project Port Assignments:
+- Port 0x00CC (204): Configuration commands
+- Port 0x00DD (221): Data transfer
 ```
 
-### 3.3 Baud Rate Calculation
+### 2.5 RGMII Interface
 
-Common baud rates and their bit periods:
+RGMII (Reduced Gigabit Media Independent Interface) connects MAC to PHY:
 
-| Baud Rate | Bit Period | Byte Duration (8N1) |
-|-----------|------------|---------------------|
-| 9600 | 104.17 µs | 1.042 ms |
-| 115200 | 8.68 µs | 86.8 µs |
-| 921600 | 1.085 µs | 10.85 µs |
+```
+        FPGA (MAC)                              PHY (RTL8211)
+    ┌──────────────┐                        ┌──────────────┐
+    │              │  TXC (125 MHz) ───────►│              │
+    │              │  TXD[3:0]     ─────────│              │
+    │  TEMAC_      │  TX_CTL       ─────────│   RTL8211    │────► RJ45
+    │  WRAPPER     │                        │              │
+    │              │  RXC (125 MHz) ◄───────│              │
+    │              │  RXD[3:0]     ◄─────────│              │
+    │              │  RX_CTL       ◄─────────│              │
+    └──────────────┘                        └──────────────┘
 
-### 3.4 Oversampling
+DDR (Double Data Rate) Operation:
+- Data sampled on both rising and falling clock edges
+- 4 bits × 2 edges × 125 MHz = 1 Gbps
+```
 
-UART receivers use 16x oversampling to accurately detect bit transitions and sample at the middle of each bit.
+**Project Implementation:** `TEMAC_WRAPPER.vhd`
+- Instantiates Xilinx Tri-Mode Ethernet MAC IP
+- Handles RGMII timing and signal conditioning
+- Provides AXI-Stream interface to internal logic
+
+---
+
+## 3. UART Protocol Deep Dive
+
+### 3.1 UART Frame Format
+
+```
+                    ┌─── Bit Period = 1/Baud Rate ───┐
+                    │                                │
+Idle ───┐   ┌───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┐   ┌─── Idle
+(High)  │   │ Start │  D0   │  D1   │  D2   │  D3   │  D4   │  D5   │  D6   │  D7   │ Stop  │   │ (High)
+        └───┘ (Low) │       │       │       │       │       │       │       │       │(High) │───┘
+                    └───────┴───────┴───────┴───────┴───────┴───────┴───────┴───────┴───────┘
+                    │       │                                               │       │       │
+                    │       └─────────────── 8 Data Bits ──────────────────┘       │       │
+                    │                                                               │       │
+                    └─ Start Bit (always 0)                              Stop Bit ─┘       │
+                                                                        (always 1)         │
+                                                            Optional Parity Bit ───────────┘
+```
+
+### 3.2 Baud Rate and Timing
+
+| Baud Rate | Bit Period (µs) | Byte Time (8N1) | Bytes/Second |
+|-----------|-----------------|-----------------|--------------|
+| 9600 | 104.167 | 1.042 ms | ~960 |
+| 19200 | 52.083 | 521 µs | ~1920 |
+| 38400 | 26.042 | 260 µs | ~3840 |
+| 57600 | 17.361 | 174 µs | ~5760 |
+| 115200 | 8.681 | 86.8 µs | ~11520 |
+| 230400 | 4.340 | 43.4 µs | ~23040 |
+| 460800 | 2.170 | 21.7 µs | ~46080 |
+| 921600 | 1.085 | 10.85 µs | ~92160 |
+
+### 3.3 Baud Rate Generation
+
+The project uses dynamic baud rate generation in `baud_pulse_dynamic.vhd`:
+
+```
+Formula: Baud Divisor = CLK_FREQ / BAUD_RATE
+
+Example at 50 MHz clock, 115200 baud:
+Divisor = 50,000,000 / 115,200 = 434 clock cycles per bit
+
+Counter-based implementation:
+- Counter increments each clock cycle
+- When counter reaches divisor, generate pulse and reset
+- Pulse triggers bit sampling/transmission
+```
+
+**Project Implementation:** `baud_pulse_dynamic.vhd`
+```vhdl
+-- Simplified logic
+PROCESS(CLK)
+BEGIN
+    IF rising_edge(CLK) THEN
+        IF counter >= divisor THEN
+            counter <= 0;
+            baud_pulse <= '1';
+        ELSE
+            counter <= counter + 1;
+            baud_pulse <= '0';
+        END IF;
+    END IF;
+END PROCESS;
+```
+
+### 3.4 Oversampling for Reception
+
+UART receivers use 16x oversampling to accurately detect bit boundaries:
+
+```
+                    ┌─────────── 16 samples per bit ───────────┐
+                    │  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16  │
+Bit Period:         ╔═══════════════════════════════════════════════════╗
+                    ║                                                   ║
+                    ║        Sample at middle (sample 8-9)              ║
+                    ║               ↓                                   ║
+                    ║           ████████                                ║
+                    ╚═══════════════════════════════════════════════════╝
+
+Benefits:
+- Detect start bit edge more precisely
+- Sample data at bit center (most stable point)
+- Tolerate clock frequency differences (±3%)
+```
+
+**Project Implementation:** `os_pulse_dynamic.vhd`
+- Generates 16 pulses per bit period
+- Used by `uart_rx_core_dynamic.vhd` for sampling
+
+### 3.5 Parity Calculation
+
+```
+Data: 0x55 = 01010101 (binary)
+
+Even Parity: Number of 1s must be even
+- Count of 1s in data: 4 (already even)
+- Parity bit: 0
+- Transmitted: 01010101 + 0 = 010101010
+
+Odd Parity: Number of 1s must be odd
+- Count of 1s in data: 4 (even, need odd)
+- Parity bit: 1
+- Transmitted: 01010101 + 1 = 010101011
+```
+
+---
 
 ## 4. RS-422 Standard
 
-### 4.1 Overview
+### 4.1 Differential Signaling Principle
 
-RS-422 (TIA/EIA-422) is a balanced differential signaling standard for serial communication, providing better noise immunity and longer distances than RS-232.
+```
+Single-Ended (RS-232):           Differential (RS-422):
+                                 
+    TX ────────────────────       TX+ ────┐       ┌────
+         Noise affects signal            │       │
+                                  TX- ────┴───────┴────
+                                  
+    Ground ─────────────────       Receiver compares TX+ and TX-
+                                   Noise affects both equally → cancelled
+```
 
-### 4.2 Comparison with RS-232
+### 4.2 Electrical Specifications
 
-| Feature | RS-232 | RS-422 |
-|---------|--------|--------|
+| Parameter | RS-232 | RS-422 |
+|-----------|--------|--------|
 | Signaling | Single-ended | Differential |
-| Max Distance | ~15m | ~1200m |
-| Max Data Rate | 20 kbps (at 15m) | 10 Mbps (at 12m) |
-| Noise Immunity | Low | High |
+| Voltage Swing | ±3V to ±15V | ±2V to ±6V |
+| Max Distance | 15 m | 1200 m |
+| Max Data Rate | 20 kbps | 10 Mbps |
+| Max Receivers | 1 | 10 |
+| Noise Immunity | Low | High (CMRR >40dB) |
 
-### 4.3 Differential Signaling
-
-```
-TX+ ────┐       ┌────────┐       ┌────
-        │       │        │       │
-TX- ────┴───────┴────────┴───────┴────
-
-Logic '1': TX+ > TX-
-Logic '0': TX+ < TX-
-```
-
-## 5. FPGA-Based Converter Design
-
-### 5.1 Why FPGA?
-
-| Advantage | Description |
-|-----------|-------------|
-| Parallel Processing | Handle TX and RX simultaneously |
-| Deterministic Timing | Precise timing for UART |
-| Low Latency | No OS overhead |
-| Flexibility | Reconfigurable logic |
-| Integration | MAC + UART in one chip |
-
-### 5.2 Hardware Architecture
-
-The project implements this architecture on FPGA:
+### 4.3 Connection Topology
 
 ```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                         ETH_UART_system (Top Level)                        │
-│                                                                            │
-│  ┌────────────────────────────────────────────────────────────────────┐   │
-│  │                    ETHERNET_SUB_SYSTEM                              │   │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌────────────┐  ┌───────────┐ │   │
-│  │  │GLOBAL_CLOCK  │  │TEMAC_WRAPPER │  │ETHERNET_RX │  │ETHERNET_TX│ │   │
-│  │  │   _RESET     │  │  (MAC+PHY)   │  │  (Parser)  │  │(Pkt Build)│ │   │
-│  │  └──────────────┘  └──────────────┘  └────────────┘  └───────────┘ │   │
-│  └────────────────────────────────────────────────────────────────────┘   │
-│                                    │                                       │
-│                     ┌──────────────┴──────────────┐                       │
-│                     │     Port-Based Demux        │                       │
-│                     │      (0xCC / 0xDD)          │                       │
-│                     └──────────────┬──────────────┘                       │
-│                    ╱               │               ╲                      │
-│                   ╱                │                ╲                     │
-│  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  │
-│  │UART_CONFIG_        │  │  UART_CONFIG_      │  │    CTR_WR_FIFO     │  │
-│  │CONTROLLER          │  │  REGISTERS         │  │ (512bit→8bit)      │  │
-│  │(Cmd Parser)        │  │  (Baud/Parity)     │  │                    │  │
-│  └────────────────────┘  └─────────┬──────────┘  └─────────┬──────────┘  │
-│                                    │                       │              │
-│                                    ▼                       ▼              │
-│                          ┌────────────────────┐  ┌────────────────────┐  │
-│                          │DRIVER_UART_RX_     │  │DRIVER_UART_TX_     │  │
-│                          │DYNAMIC             │  │DYNAMIC             │  │
-│  ┌────────────────────┐  │(RX Core + FIFO)    │  │(FIFO + TX Core)    │  │
-│  │   PACKET_DATA      │◄─┤                    │  │                    │──┼──►TX
-│  │(8bit→512bit Assem) │  │                    │  │                    │  │
-│  └────────────────────┘  └─────────┬──────────┘  └────────────────────┘  │
-│           │                        │                                      │
-│           │              RX◄───────┘                                      │
-│           ▼                                                               │
-│  ┌────────────────────┐                                                  │
-│  │   ETH TX MUX       │──────► Back to ETHERNET_SUB_SYSTEM               │
-│  │(Config/Data Select)│                                                  │
-│  └────────────────────┘                                                  │
-└────────────────────────────────────────────────────────────────────────────┘
+Point-to-Point (This Project):
+
+  Driver ─────────TX+──────────────────RX+─────────── Receiver
+  (FPGA)  ─────────TX-──────────────────RX-─────────── (Device)
+          ─────────GND─────────────────GND───────────
+
+Multi-Drop (RS-422 Capability):
+
+  Driver ─────────TX+──────┬───────────RX+───────── Receiver 1
+  (Master) ────────TX-─────┼───────────RX-─────────
+                           │
+                           ├───────────RX+───────── Receiver 2
+                           │───────────RX-─────────
+                           │
+                           └───────────RX+───────── Receiver N
+                            ───────────RX-─────────
 ```
 
-### 5.3 Clock Domains
+---
 
-The design uses multiple clock domains:
+## 5. FPGA Architecture
 
-| Clock | Frequency | Purpose |
-|-------|-----------|---------|
-| CLK_50 | 50 MHz | System logic, UART |
-| CLK_125 | 125 MHz | Ethernet MAC |
-| CLK_100 | 100 MHz | Internal processing |
+### 5.1 System Block Diagram
 
-## 6. Project Implementation
-
-### 6.1 Module Mapping
-
-| Concept | Project Module | File |
-|---------|----------------|------|
-| Ethernet MAC | TEMAC Core | TEMAC_WRAPPER.vhd |
-| UDP/IP Parsing | ETHERNET_RX | ETHERNET_RX.vhd |
-| UDP/IP Building | ETHERNET_TX | ETHERNET_TX.vhd |
-| Data Fragmentation | CTR_WR_FIFO | CTR_WR_FIFO.vhd |
-| Data Assembly | PACKET_DATA | PACKET_DATA.vhd |
-| UART TX | DRIVER_UART_TX | driver_uart_tx_dynamic.vhd |
-| UART RX | DRIVER_UART_RX | driver_uart_rx_dynamic.vhd |
-| Baud Rate Gen | baud_pulse | baud_pulse_dynamic.vhd |
-| Config Storage | UART_CONFIG_REGISTERS | UART_CONFIG_REGISTERS.vhd |
-
-### 6.2 Data Flow
-
-**Downlink (Ethernet → UART):**
 ```
-RGMII PHY → TEMAC → axis_8_512 → ETHERNET_RX → Port Check
-                                                    │
-                        ┌───────────────────────────┴───────────────────────────┐
-                        ▼                                                       ▼
-               UART_CONFIG_CONTROLLER (0xCC)                        CTR_WR_FIFO (0xDD)
-                        │                                                       │
-                        ▼                                                       ▼
-               UART_CONFIG_REGISTERS                                DRIVER_UART_TX
-                                                                            │
-                                                                            ▼
-                                                                        TX_RS422
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                              ETH_UART_system (Top Level)                            │
+│                                    ETH_UART.vhd                                     │
+│                                                                                     │
+│  ┌─────────────────────────────────────────────────────────────────────────────┐   │
+│  │                         ETHERNET_SUB_SYSTEM                                  │   │
+│  │                      ETHERNET_SUB_SYSTEM.vhd                                 │   │
+│  │  ┌───────────────┐  ┌───────────────┐  ┌─────────────┐  ┌─────────────────┐ │   │
+│  │  │ GLOBAL_CLOCK  │  │ TEMAC_WRAPPER │  │ ETHERNET_RX │  │   ETHERNET_TX   │ │   │
+│  │  │    _RESET     │  │  (MAC+RGMII)  │  │  (Parser)   │  │ (Packet Builder)│ │   │
+│  │  │               │  │               │  │             │  │                 │ │   │
+│  │  │ Generates:    │  │ Xilinx IP     │  │ Extracts:   │  │ Builds:         │ │   │
+│  │  │ - CLK_50      │  │ - AXI Stream  │  │ - UDP port  │  │ - ETH header    │ │   │
+│  │  │ - CLK_125     │  │ - RGMII I/O   │  │ - Payload   │  │ - IP header     │ │   │
+│  │  │ - CLK_100     │  │               │  │ - Length    │  │ - UDP header    │ │   │
+│  │  └───────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘ │   │
+│  │        │                   │                  │                  ▲          │   │
+│  │        │ Clocks            │ AXI Stream       │ 512-bit Data     │          │   │
+│  │        ▼                   ▼                  ▼                  │          │   │
+│  └─────────────────────────────────────────────────────────────────────────────┘   │
+│                                       │                             │               │
+│                      ┌────────────────┴────────────────┐           │               │
+│                      │      Port-Based Demultiplexer   │           │               │
+│                      │         (0xCC vs 0xDD)          │           │               │
+│                      └────────────────┬────────────────┘           │               │
+│                     ╱                 │                 ╲          │               │
+│                    ╱                  │                  ╲         │               │
+│   ┌───────────────────────┐ ┌─────────────────────┐ ┌──────────────────────┐      │
+│   │ UART_CONFIG_          │ │ UART_CONFIG_        │ │    CTR_WR_FIFO       │      │
+│   │ CONTROLLER            │ │ REGISTERS           │ │                      │      │
+│   │                       │ │                     │ │ Slices 512-bit into  │      │
+│   │ Parses config packets │ │ Stores:             │ │ 8-bit UART bytes     │      │
+│   │ (Header, Command,     │ │ - Baud Rate         │ │                      │      │
+│   │  Baud, Parity, etc.)  │ │ - Parity Mode       │ │ Features:            │      │
+│   │                       │ │ - Frame Bits        │ │ - Byte alignment     │      │
+│   │ Generates status      │ │ - Data Depth        │ │ - Safety gap         │      │
+│   │ response packets      │ │                     │ │ - FIFO full check    │      │
+│   └───────────────────────┘ └─────────┬───────────┘ └──────────┬───────────┘      │
+│            │                          │                        │                   │
+│            │ Config                   │ Parameters             │ WR_EN + Data      │
+│            ▼                          ▼                        ▼                   │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                        DRIVER_UART_TX_DYNAMIC                           │      │
+│   │                       driver_uart_tx_dynamic.vhd                        │      │
+│   │  ┌─────────────┐    ┌─────────────────────┐    ┌─────────────────────┐ │      │
+│   │  │    FIFO     │───►│  baud_pulse_dynamic │───►│ uart_tx_core_dynamic│─┼──────┼──► TX_RS422
+│   │  │  (Buffer)   │    │  (Baud Generator)   │    │    (Serializer)     │ │      │
+│   │  └─────────────┘    └─────────────────────┘    └─────────────────────┘ │      │
+│   └─────────────────────────────────────────────────────────────────────────┘      │
+│                                                                                     │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                        DRIVER_UART_RX_DYNAMIC                           │      │
+│   │                       driver_uart_rx_dynamic.vhd                        │      │
+│   │  ┌─────────────────────┐    ┌─────────────────────┐    ┌─────────────┐ │      │
+│   │  │  os_pulse_dynamic   │───►│ uart_rx_core_dynamic│───►│    FIFO     │ │◄─────┼── RX_RS422
+│   │  │ (16x Oversampling)  │    │   (Deserializer)    │    │  (Buffer)   │ │      │
+│   │  └─────────────────────┘    └─────────────────────┘    └─────────────┘ │      │
+│   └───────────────────────────────────────────────────────────┬─────────────┘      │
+│                                                               │                     │
+│                                                               ▼                     │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                            PACKET_DATA                                  │      │
+│   │                          PACKET_DATA.vhd                                │      │
+│   │                                                                         │      │
+│   │  Assembles 8-bit UART bytes into 512-bit Ethernet packets              │      │
+│   │  Features:                                                              │      │
+│   │  - 5ms timeout for partial packets                                      │      │
+│   │  - Variable length support                                              │      │
+│   │  - Byte boundary preservation                                           │      │
+│   └───────────────────────────────────────────────────────────┬─────────────┘      │
+│                                                               │                     │
+│                                                               ▼                     │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                           ETH TX MUX                                    │      │
+│   │                                                                         │      │
+│   │  Selects between:                                                       │      │
+│   │  - Config response packets (from UART_CONFIG_CONTROLLER)                │      │
+│   │  - Data packets (from PACKET_DATA)                                      │──────┘
+│   │                                                                         │
+│   └─────────────────────────────────────────────────────────────────────────┘
+│                                                                                     │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                            ILA_CHECK                                    │      │
+│   │                         (Debug Probes)                                  │      │
+│   └─────────────────────────────────────────────────────────────────────────┘      │
+└─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Uplink (UART → Ethernet):**
-```
-RX_RS422 → DRIVER_UART_RX → PACKET_DATA → ETH TX MUX → ETHERNET_TX → TEMAC → RGMII PHY
+---
+
+## 6. Project Module Analysis
+
+### 6.1 ETH_UART_system (Top Level)
+
+**File:** `ETH_UART.vhd`
+
+**Purpose:** Main system integration and data routing
+
+**Key Functions:**
+1. Clock and reset distribution
+2. Port-based packet demultiplexing (0xCC vs 0xDD)
+3. Ethernet TX multiplexing (config response vs data)
+4. Module instantiation and interconnection
+
+**Important Signals:**
+```vhdl
+-- Port demultiplexing
+is_config_packet <= '1' WHEN UDP_DEST_PORT = x"00CC" ELSE '0';
+is_data_packet   <= '1' WHEN UDP_DEST_PORT = x"00DD" ELSE '0';
+
+-- TX multiplexing
+DATA_TO_ETH_TX <= cfg_response_packet WHEN cfg_status_valid = '1' ELSE
+                  packet_data_to_eth;
 ```
 
-### 6.3 Flow Control
+### 6.2 ETHERNET_SUB_SYSTEM
 
-The system implements backpressure-based flow control:
+**File:** `ETHERNET_SUB_SYSTEM.vhd`
+
+**Contains:**
+- GLOBAL_CLOCK_RESET: Clock generation (50/100/125 MHz)
+- TEMAC_WRAPPER: MAC core with RGMII interface
+- ETHERNET_RX: UDP packet parser
+- ETHERNET_TX: UDP packet builder
+- AXI Stream interconnects (512-bit ↔ 8-bit conversion)
+
+### 6.3 CTR_WR_FIFO (Data Fragmenter)
+
+**File:** `CTR_WR_FIFO.vhd`
+
+**Purpose:** Slice 512-bit Ethernet data into 8-bit UART bytes
+
+**State Machine:**
+```
+IDLE ──► WRITE_PROCESS ──► FINISH ──► RELOAD ──► IDLE
+  │           │               │          │
+  │ DATA_NEW  │ Processing    │ Done     │ Ready for
+  │ received  │ bytes         │          │ next beat
+  └───────────┴───────────────┴──────────┴──────────
+```
+
+**Key Features:**
+- Byte-aligned slicing (always 8-bit steps)
+- Safety gap between writes (prevents FIFO overflow)
+- BUSY signal for backpressure flow control
+
+### 6.4 PACKET_DATA (Data Assembler)
+
+**File:** `PACKET_DATA.vhd`
+
+**Purpose:** Assemble 8-bit UART bytes into 512-bit Ethernet packets
+
+**Key Features:**
+- 5ms timeout: Auto-sends partial packets if no new data
+- Variable length: Supports 1-64 byte payloads
+- Byte boundary preservation for PC parsing
+
+**Timeout Calculation:**
+```vhdl
+CONSTANT TIMEOUT_5MS : INTEGER := 250_000;  -- At 50 MHz
+-- 5ms = 5,000,000 ns
+-- Clock period = 20 ns
+-- Count = 5,000,000 / 20 = 250,000
+```
+
+### 6.5 DRIVER_UART_TX_DYNAMIC
+
+**File:** `driver_uart_tx_dynamic.vhd`
+
+**Purpose:** UART transmitter with integrated FIFO
+
+**State Machine:**
+```
+IDLE ──► FETCH_FIFO ──► WAIT_DATA ──► HANDSHAKE_START ──► WAIT_FINISH
+  │          │             │               │                  │
+  │ FIFO     │ Read        │ Latency       │ Start TX         │ TX done
+  │ not      │ request     │ wait          │ handshake        │
+  │ empty    │             │               │                  │
+  └──────────┴─────────────┴───────────────┴──────────────────┘
+```
+
+**Safe Start Mechanism:**
+```vhdl
+CONSTANT SAFE_WAIT_CYCLES : INTEGER := CLK_FREQ / 100;  -- 10ms
+-- Prevents noise-induced transmissions after reset
+```
+
+### 6.6 DRIVER_UART_RX_DYNAMIC
+
+**File:** `driver_uart_rx_dynamic.vhd`
+
+**Purpose:** UART receiver with integrated FIFO
+
+**Components:**
+1. `os_pulse_dynamic`: 16x oversampling pulse generator
+2. `uart_rx_core_dynamic`: Deserializer with start bit detection
+3. `FIFO`: Receive buffer
+
+### 6.7 UART_CONFIG_CONTROLLER
+
+**File:** `UART_CONFIG_CONTROLLER.vhd`
+
+**Purpose:** Parse configuration commands and generate responses
+
+**Protocol Handling:**
+```vhdl
+-- Command types
+CONSTANT CMD_SET   : std_logic_vector := x"01";  -- Apply config
+CONSTANT CMD_GET   : std_logic_vector := x"02";  -- Read config
+CONSTANT CMD_RESET : std_logic_vector := x"03";  -- Reset to defaults
+```
+
+---
+
+## 7. Data Flow Analysis
+
+### 7.1 Downlink Path (PC → UART Device)
+
+```
+Step 1: PC sends UDP packet to port 0xDD
+┌─────────────────────────────────────────────────────────────────┐
+│ ETH Header │ IP Header │ UDP Header │ Payload (UART data)       │
+│            │           │ Port=0xDD  │                           │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 2: RGMII PHY receives and sends to MAC
+┌─────────────────────────────────────────────────────────────────┐
+│ TEMAC_WRAPPER receives 8-bit AXI Stream                         │
+│ axis_interconnect_8_512 converts to 512-bit                     │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 3: ETHERNET_RX parses packet
+┌─────────────────────────────────────────────────────────────────┐
+│ Extracts: UDP Port (0xDD), Payload length, Payload data         │
+│ Outputs: DATA_FROM_ETH_RX (512-bit), COUNT_BYTE, UDP_DEST_PORT │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 4: Port demux routes to CTR_WR_FIFO
+┌─────────────────────────────────────────────────────────────────┐
+│ Port 0xDD detected → s_data_fifo_enable = '1'                   │
+│ Data routed to CTR_WR_FIFO                                      │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 5: CTR_WR_FIFO slices data
+┌─────────────────────────────────────────────────────────────────┐
+│ 512-bit input → 8-bit output (one byte at a time)               │
+│ Writes to UART TX FIFO                                          │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 6: DRIVER_UART_TX transmits
+┌─────────────────────────────────────────────────────────────────┐
+│ FIFO → Baud pulse → TX Core → TX_RS422 pin                      │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 7.2 Uplink Path (UART Device → PC)
+
+```
+Step 1: External device sends UART data
+┌─────────────────────────────────────────────────────────────────┐
+│ RX_RS422 pin receives serial data                               │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 2: DRIVER_UART_RX receives
+┌─────────────────────────────────────────────────────────────────┐
+│ Oversampling → Deserialize → FIFO                               │
+│ Each byte stored in RX FIFO                                     │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 3: PACKET_DATA assembles
+┌─────────────────────────────────────────────────────────────────┐
+│ Reads bytes from FIFO                                           │
+│ Assembles into 512-bit block                                    │
+│ Triggers on: 64 bytes received OR 5ms timeout                   │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 4: ETH TX MUX selects
+┌─────────────────────────────────────────────────────────────────┐
+│ packet_wr_fifo_eth = '1' → Select PACKET_DATA output            │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 5: ETHERNET_TX builds packet
+┌─────────────────────────────────────────────────────────────────┐
+│ Adds: Ethernet header, IP header, UDP header (port 0xDD)        │
+│ Calculates: Checksums, lengths                                  │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Step 6: TEMAC transmits
+┌─────────────────────────────────────────────────────────────────┐
+│ axis_interconnect_512_8 converts to 8-bit                       │
+│ TEMAC_WRAPPER transmits via RGMII                               │
+│ PC receives UDP packet on port 0xDD                             │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 8. Clock Domain Management
+
+### 8.1 Clock Domains in Project
+
+| Clock | Frequency | Generated By | Used By |
+|-------|-----------|--------------|---------|
+| CLK_50 | 50 MHz | GLOBAL_CLOCK_RESET | System logic, UART |
+| CLK_125 | 125 MHz | GLOBAL_CLOCK_RESET | Ethernet MAC, RGMII |
+| CLK_100 | 100 MHz | GLOBAL_CLOCK_RESET | AXI interconnects |
+| RGMII_RXC | 125 MHz | External PHY | Receive path |
+
+### 8.2 Clock Domain Crossing
+
+The project uses Xilinx AXI interconnects for safe clock domain crossing:
+
+```
+ETH Domain (125 MHz)          System Domain (50 MHz)
+        │                              │
+        │   ┌─────────────────────┐    │
+        └──►│  AXI Async FIFO     │────┘
+            │  (Clock Crossing)   │
+            └─────────────────────┘
+```
+
+---
+
+## 9. Flow Control Mechanisms
+
+### 9.1 Backpressure Flow Control
 
 ```
 ETHERNET_RX ──DATA_NEW──► CTR_WR_FIFO ──WR_EN──► UART TX FIFO
-                               │                       │
-                         ◄──BUSY──                 FIFO_FULL
+                               │                      │
+                          ◄──BUSY──               FIFO_FULL
+                               │                      │
+                               └──────────────────────┘
 ```
 
-When FIFO is full, CTR_WR_FIFO sets BUSY signal, which pauses ETHERNET_RX.
+**Implementation in CTR_WR_FIFO:**
+```vhdl
+BUSY <= '1' WHEN (state = WRITE_PROCESS OR state = FINISH) ELSE '0';
+```
 
-## 7. Performance Considerations
+When BUSY is high, ETHERNET_RX pauses data output.
 
-### 7.1 Throughput Analysis
+### 9.2 FIFO Full Protection
 
-| Direction | Bottleneck | Max Rate |
-|-----------|------------|----------|
-| ETH → UART | UART TX (921600 baud) | ~92 KB/s |
-| UART → ETH | UART RX (921600 baud) | ~92 KB/s |
-| Ethernet | 1 Gbps | ~125 MB/s |
+**In CTR_WR_FIFO:**
+```vhdl
+-- Only write when FIFO not full
+IF FIFO_FULL = '0' THEN
+    WR_EN_FIFO <= '1';
+    -- Write data
+ELSE
+    -- Wait, don't write
+END IF;
+```
 
-**Speed Ratio:** Ethernet is ~1360x faster than UART at max baud rate.
+---
 
-### 7.2 Buffer Requirements
+## 10. Performance Analysis
 
-FIFO sizing prevents data loss:
-- UART TX FIFO: 256 x 16-bit = 512 bytes
-- UART RX FIFO: 256 x 16-bit = 512 bytes
-- 5ms timeout in PACKET_DATA for partial packets
+### 10.1 Throughput Comparison
+
+| Direction | Bottleneck | Max Data Rate | Bytes/Second |
+|-----------|------------|---------------|--------------|
+| ETH → UART | UART TX @ 921600 | 921600 bps | ~92,160 |
+| UART → ETH | UART RX @ 921600 | 921600 bps | ~92,160 |
+| Ethernet Only | 1 Gbps | 1,000 Mbps | ~125,000,000 |
+
+**Speed Ratio:** Ethernet is ~1,360× faster than UART at maximum baud rate.
+
+### 10.2 Latency Analysis
+
+| Path Segment | Typical Latency |
+|--------------|-----------------|
+| PC → Ethernet PHY | ~1 µs |
+| PHY → MAC | ~100 ns |
+| MAC → Parser | ~200 ns |
+| Parser → UART TX FIFO | ~100 ns |
+| UART TX (per byte @ 115200) | ~87 µs |
+| **Total (1 byte)** | ~88 µs |
+
+### 10.3 Buffer Sizing
+
+| Buffer | Size | Purpose |
+|--------|------|---------|
+| UART TX FIFO | 256 × 16-bit | Prevent overflow from fast ETH |
+| UART RX FIFO | 256 × 16-bit | Buffer for packet assembly |
+| ETH RX FIFO | In AXI interconnect | Buffering during processing |
 
 ---
 
@@ -263,237 +729,310 @@ FIFO sizing prevents data loss:
 
 ## Mục Lục
 
-1. [Giới Thiệu](#1-giới-thiệu)
-2. [Giao Thức Ethernet](#2-giao-thức-ethernet)
-3. [Giao Thức UART](#3-giao-thức-uart)
-4. [Chuẩn RS-422](#4-chuẩn-rs-422)
-5. [Thiết Kế Bộ Chuyển Đổi Trên FPGA](#5-thiết-kế-bộ-chuyển-đổi-trên-fpga)
-6. [Triển Khai Dự Án](#6-triển-khai-dự-án)
-7. [Xem Xét Hiệu Suất](#7-xem-xét-hiệu-suất)
+1. [Giới Thiệu](#1-giới-thiệu-1)
+2. [Giao Thức Ethernet Chi Tiết](#2-giao-thức-ethernet-chi-tiết)
+3. [Giao Thức UART Chi Tiết](#3-giao-thức-uart-chi-tiết)
+4. [Chuẩn RS-422](#4-chuẩn-rs-422-1)
+5. [Kiến Trúc FPGA](#5-kiến-trúc-fpga)
+6. [Phân Tích Module Dự Án](#6-phân-tích-module-dự-án)
+7. [Phân Tích Luồng Dữ Liệu](#7-phân-tích-luồng-dữ-liệu)
+8. [Quản Lý Miền Clock](#8-quản-lý-miền-clock)
+9. [Cơ Chế Điều Khiển Luồng](#9-cơ-chế-điều-khiển-luồng)
+10. [Phân Tích Hiệu Suất](#10-phân-tích-hiệu-suất)
 
 ---
 
 ## 1. Giới Thiệu
 
-Bộ chuyển đổi giao thức truyền thông là thiết bị thiết yếu trong tự động hóa công nghiệp, hệ thống nhúng và ứng dụng IoT. Chúng kết nối các chuẩn truyền thông khác nhau, cho phép các thiết bị cũ kết nối với mạng hiện đại.
+### 1.1 Mục Đích Của Bộ Chuyển Đổi Giao Thức
 
-Tài liệu này giải thích các nền tảng lý thuyết của dự án chuyển đổi ETH_UART.
+Bộ chuyển đổi giao thức kết nối các chuẩn truyền thông khác nhau, cho phép:
+- Tích hợp thiết bị cũ với mạng hiện đại
+- Kết nối tự động hóa công nghiệp
+- Giám sát và điều khiển từ xa
+- Thu thập dữ liệu từ các nguồn đa dạng
 
-## 2. Giao Thức Ethernet
+### 1.2 Tại Sao FPGA Cho Chuyển Đổi Giao Thức?
 
-### 2.1 Tổng Quan
+| Tính năng | Ưu điểm FPGA | Hạn chế MCU |
+|-----------|--------------|-------------|
+| Xử lý song song | Song song phần cứng thực | Thực thi tuần tự |
+| Độ chính xác thời gian | Độ chính xác nano giây | Độ chính xác micro giây |
+| Độ trễ | Dưới micro giây | Mili giây (với HĐH) |
+| Thông lượng | Nhiều Gbps | Bị giới hạn bởi CPU |
+| Tính xác định | Thời gian đảm bảo | Ngắt HĐH ảnh hưởng |
 
-Ethernet là công nghệ mạng cục bộ có dây (LAN) chủ đạo. Nó hoạt động ở Tầng Liên Kết Dữ Liệu (Tầng 2) và Tầng Vật Lý (Tầng 1) của mô hình OSI.
+---
+
+## 2. Giao Thức Ethernet Chi Tiết
+
+### 2.1 Ngữ Cảnh Mô Hình OSI
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Tầng 7: Ứng dụng    │ Dữ liệu người dùng, lệnh cấu hình    │
+├─────────────────────────────────────────────────────────────┤
+│ Tầng 4: Giao vận    │ UDP - Cổng 0xCC (cấu hình), 0xDD     │
+├─────────────────────────────────────────────────────────────┤
+│ Tầng 3: Mạng        │ IP - Địa chỉ 192.168.1.10            │
+├─────────────────────────────────────────────────────────────┤
+│ Tầng 2: Liên kết    │ Ethernet MAC - D0:D0:D0:D0:D0:D0     │
+├─────────────────────────────────────────────────────────────┤
+│ Tầng 1: Vật lý      │ RGMII - 1 Gbps, PHY RTL8211          │
+└─────────────────────────────────────────────────────────────┘
+```
 
 ### 2.2 Cấu Trúc Khung Ethernet
 
 ```
-┌─────────┬─────────┬───────────┬───────────┬──────────────┬────────┬───────┐
-│Preamble │  SFD    │ Dest MAC  │ Src MAC   │  EtherType   │Payload │  FCS  │
-│ 7 bytes │ 1 byte  │ 6 bytes   │ 6 bytes   │   2 bytes    │46-1500 │4 bytes│
-└─────────┴─────────┴───────────┴───────────┴──────────────┴────────┴───────┘
+┌────────┬─────┬──────────┬──────────┬───────────┬─────────────┬───────┐
+│Preamble│ SFD │ Dest MAC │ Src MAC  │ EtherType │   Payload   │  FCS  │
+│7 bytes │1 B  │ 6 bytes  │ 6 bytes  │  2 bytes  │ 46-1500 B   │4 bytes│
+└────────┴─────┴──────────┴──────────┴───────────┴─────────────┴───────┘
+
+Chi tiết trường:
+- Preamble: Mẫu 10101010... để đồng bộ clock
+- SFD: 10101011, đánh dấu bắt đầu khung
+- Dest MAC: Địa chỉ phần cứng đích (6 bytes)
+- Src MAC: Địa chỉ phần cứng nguồn (6 bytes)
+- EtherType: 0x0800 cho IPv4
+- Payload: Gói IP (chứa datagram UDP)
+- FCS: Chuỗi kiểm tra khung (CRC-32)
 ```
 
-### 2.3 Giao Diện RGMII
+---
 
-RGMII (Giao Diện Media Độc Lập Gigabit Giảm) được sử dụng giữa MAC và PHY:
+## 3. Giao Thức UART Chi Tiết
 
-- Bus dữ liệu 4-bit (DDR - cả hai cạnh clock)
-- Clock 125MHz cho hoạt động 1Gbps
-- 8 bit mỗi chu kỳ clock do DDR
-
-### 2.4 Ngăn Xếp UDP/IP
-
-Dự án sử dụng UDP trên IP cho tính đơn giản và độ trễ thấp:
-
-| Cổng | Chức năng |
-|------|-----------|
-| 0x00CC (204) | Lệnh cấu hình |
-| 0x00DD (221) | Truyền dữ liệu |
-
-## 3. Giao Thức UART
-
-### 3.1 Tổng Quan
-
-UART (Bộ Thu Phát Không Đồng Bộ Đa Năng) là giao thức nối tiếp truyền dữ liệu từng bit một mà không có tín hiệu clock chung.
-
-### 3.2 Định Dạng Khung UART
+### 3.1 Định Dạng Khung UART
 
 ```
-Idle ─┐   ┌─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬────────┐   ┌─ Idle
-      │   │Start│ D0  │ D1  │ D2  │ ... │ Dn  │Parity│ Stop│        │   │
-      └───┘     │     │     │     │     │     │      │     │        └───┘
-           Chu kỳ bit = 1/Baud Rate
+Idle ───┐   ┌───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┐   ┌─── Idle
+(Cao)   │   │ Start │  D0   │  D1   │  D2   │  D3   │  D4   │  D5   │  D6   │  D7   │ Stop  │   │ (Cao)
+        └───┘ (Thấp)│       │       │       │       │       │       │       │       │(Cao)  │───┘
 ```
 
-### 3.3 Tính Toán Tốc Độ Baud
+### 3.2 Tốc Độ Baud Và Thời Gian
 
-| Baud Rate | Chu kỳ bit | Thời gian byte (8N1) |
-|-----------|------------|----------------------|
-| 9600 | 104.17 µs | 1.042 ms |
-| 115200 | 8.68 µs | 86.8 µs |
-| 921600 | 1.085 µs | 10.85 µs |
+| Baud Rate | Chu kỳ bit (µs) | Thời gian byte (8N1) | Bytes/Giây |
+|-----------|-----------------|----------------------|------------|
+| 9600 | 104.167 | 1.042 ms | ~960 |
+| 115200 | 8.681 | 86.8 µs | ~11520 |
+| 921600 | 1.085 | 10.85 µs | ~92160 |
 
-### 3.4 Lấy Mẫu Quá
+### 3.3 Tạo Baud Rate
 
-Bộ thu UART sử dụng lấy mẫu quá 16x để phát hiện chính xác các chuyển đổi bit.
+```
+Công thức: Bộ chia Baud = CLK_FREQ / BAUD_RATE
+
+Ví dụ ở clock 50 MHz, baud 115200:
+Bộ chia = 50,000,000 / 115,200 = 434 chu kỳ clock mỗi bit
+```
+
+---
 
 ## 4. Chuẩn RS-422
 
-### 4.1 Tổng Quan
+### 4.1 Nguyên Lý Tín Hiệu Vi Sai
 
-RS-422 (TIA/EIA-422) là chuẩn tín hiệu vi sai cân bằng cho truyền thông nối tiếp, cung cấp khả năng chống nhiễu tốt hơn và khoảng cách dài hơn so với RS-232.
+```
+Đơn cực (RS-232):               Vi sai (RS-422):
+                                 
+    TX ────────────────────       TX+ ────┐       ┌────
+         Nhiễu ảnh hưởng                  │       │
+                                  TX- ────┴───────┴────
+                                  
+                                   Bộ thu so sánh TX+ và TX-
+                                   Nhiễu ảnh hưởng cả hai đều → triệt tiêu
+```
 
-### 4.2 So Sánh với RS-232
+### 4.2 Thông Số Điện
 
-| Tính năng | RS-232 | RS-422 |
-|-----------|--------|--------|
+| Tham số | RS-232 | RS-422 |
+|---------|--------|--------|
 | Tín hiệu | Đơn cực | Vi sai |
-| Khoảng cách tối đa | ~15m | ~1200m |
-| Tốc độ tối đa | 20 kbps (ở 15m) | 10 Mbps (ở 12m) |
+| Dao động điện áp | ±3V đến ±15V | ±2V đến ±6V |
+| Khoảng cách tối đa | 15 m | 1200 m |
+| Tốc độ tối đa | 20 kbps | 10 Mbps |
 | Chống nhiễu | Thấp | Cao |
 
-### 4.3 Tín Hiệu Vi Sai
+---
+
+## 5. Kiến Trúc FPGA
+
+### 5.1 Sơ Đồ Khối Hệ Thống
+
+Dự án triển khai kiến trúc phân cấp:
 
 ```
-TX+ ────┐       ┌────────┐       ┌────
-        │       │        │       │
-TX- ────┴───────┴────────┴───────┴────
-
-Logic '1': TX+ > TX-
-Logic '0': TX+ < TX-
+ETH_UART_system (Cấp cao nhất - ETH_UART.vhd)
+│
+├── ETHERNET_SUB_SYSTEM
+│   ├── GLOBAL_CLOCK_RESET (Tạo clock 50/100/125 MHz)
+│   ├── TEMAC_WRAPPER (MAC + RGMII)
+│   ├── ETHERNET_RX (Phân tích gói)
+│   └── ETHERNET_TX (Đóng gói)
+│
+├── CTR_WR_FIFO (Cắt 512-bit → 8-bit)
+│
+├── UART_CONFIG_CONTROLLER (Phân tích lệnh cấu hình)
+│
+├── UART_CONFIG_REGISTERS (Lưu tham số)
+│
+├── DRIVER_UART_TX_DYNAMIC
+│   ├── FIFO (Bộ đệm)
+│   ├── baud_pulse_dynamic (Tạo baud)
+│   └── uart_tx_core_dynamic (Tuần tự hóa)
+│
+├── DRIVER_UART_RX_DYNAMIC
+│   ├── os_pulse_dynamic (Lấy mẫu 16x)
+│   ├── uart_rx_core_dynamic (Giải tuần tự)
+│   └── FIFO (Bộ đệm)
+│
+├── PACKET_DATA (Đóng gói 8-bit → 512-bit)
+│
+└── ILA_CHECK (Debug)
 ```
 
-## 5. Thiết Kế Bộ Chuyển Đổi Trên FPGA
+---
 
-### 5.1 Tại Sao Chọn FPGA?
+## 6. Phân Tích Module Dự Án
 
-| Ưu điểm | Mô tả |
-|---------|-------|
-| Xử lý song song | Xử lý TX và RX đồng thời |
-| Thời gian xác định | Thời gian chính xác cho UART |
-| Độ trễ thấp | Không có overhead từ HĐH |
-| Linh hoạt | Logic có thể cấu hình lại |
-| Tích hợp | MAC + UART trong một chip |
+### 6.1 CTR_WR_FIFO (Bộ Phân Mảnh Dữ Liệu)
 
-### 5.2 Kiến Trúc Phần Cứng
+**File:** `CTR_WR_FIFO.vhd`
 
-Dự án triển khai kiến trúc này trên FPGA:
+**Mục đích:** Cắt dữ liệu Ethernet 512-bit thành các byte UART 8-bit
 
-```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                     ETH_UART_system (Cấp Cao Nhất)                         │
-│                                                                            │
-│  ┌────────────────────────────────────────────────────────────────────┐   │
-│  │                    ETHERNET_SUB_SYSTEM                              │   │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌────────────┐  ┌───────────┐ │   │
-│  │  │GLOBAL_CLOCK  │  │TEMAC_WRAPPER │  │ETHERNET_RX │  │ETHERNET_TX│ │   │
-│  │  │   _RESET     │  │  (MAC+PHY)   │  │(Phân tích) │  │(Đóng gói) │ │   │
-│  │  └──────────────┘  └──────────────┘  └────────────┘  └───────────┘ │   │
-│  └────────────────────────────────────────────────────────────────────┘   │
-│                                    │                                       │
-│                     ┌──────────────┴──────────────┐                       │
-│                     │  Bộ Phân Kênh Theo Cổng     │                       │
-│                     │      (0xCC / 0xDD)          │                       │
-│                     └──────────────┬──────────────┘                       │
-│                    ╱               │               ╲                      │
-│                   ╱                │                ╲                     │
-│  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  │
-│  │UART_CONFIG_        │  │  UART_CONFIG_      │  │    CTR_WR_FIFO     │  │
-│  │CONTROLLER          │  │  REGISTERS         │  │ (512bit→8bit)      │  │
-│  │(Phân tích lệnh)    │  │  (Baud/Parity)     │  │                    │  │
-│  └────────────────────┘  └─────────┬──────────┘  └─────────┬──────────┘  │
-│                                    │                       │              │
-│                                    ▼                       ▼              │
-│                          ┌────────────────────┐  ┌────────────────────┐  │
-│                          │DRIVER_UART_RX_     │  │DRIVER_UART_TX_     │  │
-│                          │DYNAMIC             │  │DYNAMIC             │  │
-│  ┌────────────────────┐  │(Lõi RX + FIFO)     │  │(FIFO + Lõi TX)     │  │
-│  │   PACKET_DATA      │◄─┤                    │  │                    │──┼──►TX
-│  │(Đóng gói 8→512bit) │  │                    │  │                    │  │
-│  └────────────────────┘  └─────────┬──────────┘  └────────────────────┘  │
-│           │                        │                                      │
-│           │              RX◄───────┘                                      │
-│           ▼                                                               │
-│  ┌────────────────────┐                                                  │
-│  │   ETH TX MUX       │──────► Về lại ETHERNET_SUB_SYSTEM                │
-│  │(Chọn Config/Data)  │                                                  │
-│  └────────────────────┘                                                  │
-└────────────────────────────────────────────────────────────────────────────┘
+**Tính năng chính:**
+- Cắt thẳng theo byte (luôn bước 8-bit)
+- Khoảng trống an toàn giữa các lần ghi
+- Tín hiệu BUSY cho điều khiển luồng backpressure
+
+### 6.2 PACKET_DATA (Bộ Đóng Gói Dữ Liệu)
+
+**File:** `PACKET_DATA.vhd`
+
+**Mục đích:** Đóng gói các byte UART 8-bit thành gói Ethernet 512-bit
+
+**Tính năng chính:**
+- Timeout 5ms: Tự động gửi gói tin không đầy đủ
+- Hỗ trợ độ dài thay đổi: 1-64 byte payload
+- Bảo toàn ranh giới byte
+
+### 6.3 DRIVER_UART_TX_DYNAMIC
+
+**File:** `driver_uart_tx_dynamic.vhd`
+
+**Mục đích:** Bộ phát UART với FIFO tích hợp
+
+**Cơ chế khởi động an toàn:**
+```vhdl
+CONSTANT SAFE_WAIT_CYCLES : INTEGER := CLK_FREQ / 100;  -- 10ms
+-- Ngăn truyền do nhiễu sau reset
 ```
 
-### 5.3 Các Miền Clock
+---
 
-Thiết kế sử dụng nhiều miền clock:
+## 7. Phân Tích Luồng Dữ Liệu
 
-| Clock | Tần số | Mục đích |
-|-------|--------|----------|
-| CLK_50 | 50 MHz | Logic hệ thống, UART |
-| CLK_125 | 125 MHz | Ethernet MAC |
-| CLK_100 | 100 MHz | Xử lý nội bộ |
+### 7.1 Đường Downlink (PC → Thiết Bị UART)
 
-## 6. Triển Khai Dự Án
-
-### 6.1 Ánh Xạ Module
-
-| Khái niệm | Module dự án | File |
-|-----------|--------------|------|
-| Ethernet MAC | TEMAC Core | TEMAC_WRAPPER.vhd |
-| Phân tích UDP/IP | ETHERNET_RX | ETHERNET_RX.vhd |
-| Đóng gói UDP/IP | ETHERNET_TX | ETHERNET_TX.vhd |
-| Phân mảnh dữ liệu | CTR_WR_FIFO | CTR_WR_FIFO.vhd |
-| Đóng gói dữ liệu | PACKET_DATA | PACKET_DATA.vhd |
-| UART TX | DRIVER_UART_TX | driver_uart_tx_dynamic.vhd |
-| UART RX | DRIVER_UART_RX | driver_uart_rx_dynamic.vhd |
-| Tạo Baud Rate | baud_pulse | baud_pulse_dynamic.vhd |
-| Lưu cấu hình | UART_CONFIG_REGISTERS | UART_CONFIG_REGISTERS.vhd |
-
-### 6.2 Luồng Dữ Liệu
-
-**Downlink (Ethernet → UART):**
 ```
-RGMII PHY → TEMAC → axis_8_512 → ETHERNET_RX → Kiểm tra Cổng
-                                                    │
-                        ┌───────────────────────────┴───────────────────────────┐
-                        ▼                                                       ▼
-               UART_CONFIG_CONTROLLER (0xCC)                        CTR_WR_FIFO (0xDD)
-                        │                                                       │
-                        ▼                                                       ▼
-               UART_CONFIG_REGISTERS                                DRIVER_UART_TX
-                                                                            │
-                                                                            ▼
-                                                                        TX_RS422
+PC gửi gói UDP đến cổng 0xDD
+        │
+        ▼
+PHY RGMII nhận và gửi đến MAC
+        │
+        ▼
+ETHERNET_RX phân tích gói
+        │
+        ▼
+Bộ phân kênh cổng định tuyến đến CTR_WR_FIFO
+        │
+        ▼
+CTR_WR_FIFO cắt dữ liệu (512-bit → 8-bit)
+        │
+        ▼
+DRIVER_UART_TX truyền qua TX_RS422
 ```
 
-**Uplink (UART → Ethernet):**
+### 7.2 Đường Uplink (Thiết Bị UART → PC)
+
 ```
-RX_RS422 → DRIVER_UART_RX → PACKET_DATA → ETH TX MUX → ETHERNET_TX → TEMAC → RGMII PHY
+Thiết bị bên ngoài gửi dữ liệu UART
+        │
+        ▼
+DRIVER_UART_RX nhận (RX_RS422)
+        │
+        ▼
+PACKET_DATA đóng gói (8-bit → 512-bit)
+        │
+        ▼
+ETH TX MUX chọn
+        │
+        ▼
+ETHERNET_TX xây dựng gói
+        │
+        ▼
+TEMAC truyền qua RGMII đến PC
 ```
 
-### 6.3 Điều Khiển Luồng
+---
 
-Hệ thống triển khai điều khiển luồng dựa trên backpressure:
+## 8. Quản Lý Miền Clock
 
-Khi FIFO đầy, CTR_WR_FIFO đặt tín hiệu BUSY, điều này tạm dừng ETHERNET_RX.
+### 8.1 Các Miền Clock Trong Dự Án
 
-## 7. Xem Xét Hiệu Suất
+| Clock | Tần số | Tạo bởi | Sử dụng bởi |
+|-------|--------|---------|-------------|
+| CLK_50 | 50 MHz | GLOBAL_CLOCK_RESET | Logic hệ thống, UART |
+| CLK_125 | 125 MHz | GLOBAL_CLOCK_RESET | Ethernet MAC, RGMII |
+| CLK_100 | 100 MHz | GLOBAL_CLOCK_RESET | AXI interconnects |
 
-### 7.1 Phân Tích Thông Lượng
+### 8.2 Vượt Qua Miền Clock
 
-| Hướng | Nút thắt | Tốc độ tối đa |
-|-------|----------|---------------|
-| ETH → UART | UART TX (921600 baud) | ~92 KB/s |
-| UART → ETH | UART RX (921600 baud) | ~92 KB/s |
-| Ethernet | 1 Gbps | ~125 MB/s |
+Dự án sử dụng AXI interconnects của Xilinx để vượt qua miền clock an toàn.
 
-**Tỷ lệ tốc độ:** Ethernet nhanh hơn UART ~1360 lần ở tốc độ baud tối đa.
+---
 
-### 7.2 Yêu Cầu Bộ Đệm
+## 9. Cơ Chế Điều Khiển Luồng
 
-Kích thước FIFO ngăn mất dữ liệu:
-- UART TX FIFO: 256 x 16-bit = 512 bytes
-- UART RX FIFO: 256 x 16-bit = 512 bytes
-- Timeout 5ms trong PACKET_DATA cho gói tin không đầy đủ
+### 9.1 Điều Khiển Luồng Backpressure
+
+```
+ETHERNET_RX ──DATA_NEW──► CTR_WR_FIFO ──WR_EN──► UART TX FIFO
+                               │                      │
+                          ◄──BUSY──               FIFO_FULL
+```
+
+Khi BUSY là cao, ETHERNET_RX tạm dừng đầu ra dữ liệu.
+
+### 9.2 Bảo Vệ FIFO Đầy
+
+Chỉ ghi khi FIFO chưa đầy để ngăn mất dữ liệu.
+
+---
+
+## 10. Phân Tích Hiệu Suất
+
+### 10.1 So Sánh Thông Lượng
+
+| Hướng | Nút thắt | Tốc độ tối đa | Bytes/Giây |
+|-------|----------|---------------|------------|
+| ETH → UART | UART TX @ 921600 | 921600 bps | ~92,160 |
+| UART → ETH | UART RX @ 921600 | 921600 bps | ~92,160 |
+| Chỉ Ethernet | 1 Gbps | 1,000 Mbps | ~125,000,000 |
+
+**Tỷ lệ tốc độ:** Ethernet nhanh hơn UART ~1,360 lần ở baud rate tối đa.
+
+### 10.2 Kích Thước Bộ Đệm
+
+| Bộ đệm | Kích thước | Mục đích |
+|--------|------------|----------|
+| UART TX FIFO | 256 × 16-bit | Ngăn tràn từ ETH nhanh |
+| UART RX FIFO | 256 × 16-bit | Đệm cho đóng gói |
+| ETH RX FIFO | Trong AXI interconnect | Đệm khi xử lý |
 
 ---
 
