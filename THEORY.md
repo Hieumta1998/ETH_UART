@@ -169,18 +169,49 @@ DDR (Double Data Rate) Operation:
 ### 3.1 UART Frame Format
 
 ```
-                    ┌─── Bit Period = 1/Baud Rate ───┐
-                    │                                │
-Idle ───┐   ┌───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┐   ┌─── Idle
-(High)  │   │ Start │  D0   │  D1   │  D2   │  D3   │  D4   │  D5   │  D6   │  D7   │ Stop  │   │ (High)
-        └───┘ (Low) │       │       │       │       │       │       │       │       │(High) │───┘
-                    └───────┴───────┴───────┴───────┴───────┴───────┴───────┴───────┴───────┘
-                    │       │                                               │       │       │
-                    │       └─────────────── 8 Data Bits ──────────────────┘       │       │
-                    │                                                               │       │
-                    └─ Start Bit (always 0)                              Stop Bit ─┘       │
-                                                                        (always 1)         │
-                                                            Optional Parity Bit ───────────┘
+        ┌─── Bit Period = 1/Baud Rate ───┐
+        │                                │
+        ▼                                ▼
+  ┌─────┐     ┌─────┐     ┌─────┐     ┌─────┐     ┌─────┐     ┌─────────────────────
+  │     │     │     │     │     │     │     │     │     │     │
+──┘     └─────┘     └─────┘     └─────┘     └─────┘     └─────┘
+  Idle  Start   D0     D1     D2     D3     D4     D5     D6     D7    Stop    Idle
+  (1)    (0)                    (8 Data Bits - LSB first)             (1)      (1)
+
+  HIGH ────────────────────────────────────────────────────────────────────────────
+  (1)                                                                              
+        ┌─────┐                                                       ┌───────────
+        │     │                                                       │
+  LOW   │     └─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─┘
+  (0) ──┘           │ D0  │ D1  │ D2  │ D3  │ D4  │ D5  │ D6  │ D7  │
+                    └─────┴─────┴─────┴─────┴─────┴─────┴─────┴─────┘
+        │           │                                           │     │
+        │           └────────────── 8 Data Bits ────────────────┘     │
+        │                                                             │
+        └── Start Bit (always LOW/0)                   Stop Bit ──────┘
+                                                       (always HIGH/1)
+
+Detailed Frame Timing:
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                  │
+│  IDLE ─────┐                                                         ┌───── IDLE│
+│  (HIGH)    │                                                         │   (HIGH) │
+│            │    ┌───┐   ┌───┐       ┌───┐   ┌───┐   ┌───┐   ┌───┐   │          │
+│            │    │   │   │   │       │   │   │   │   │   │   │   │   │          │
+│            └────┘   └───┘   └───────┘   └───┘   └───┘   └───┘   └───┘          │
+│            Start  D0    D1    D2    D3    D4    D5    D6    D7   Stop          │
+│            (LOW)  (1)   (0)   (1)   (0)   (1)   (0)   (1)   (0)  (HIGH)         │
+│                                                                                  │
+│  Example: Transmitting 0x55 = 01010101 (binary)                                 │
+│                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+Key Points:
+- Idle state: Line stays HIGH (logic 1)
+- Start bit: Falling edge from HIGH to LOW (logic 0) - marks frame start
+- Data bits: 8 bits transmitted LSB first, can be HIGH or LOW
+- Stop bit: Returns to HIGH (logic 1) - marks frame end
+- Optional parity bit can be inserted before stop bit
 ```
 
 ### 3.2 Baud Rate and Timing
@@ -807,9 +838,49 @@ Chi tiết trường:
 ### 3.1 Định Dạng Khung UART
 
 ```
-Idle ───┐   ┌───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┐   ┌─── Idle
-(Cao)   │   │ Start │  D0   │  D1   │  D2   │  D3   │  D4   │  D5   │  D6   │  D7   │ Stop  │   │ (Cao)
-        └───┘ (Thấp)│       │       │       │       │       │       │       │       │(Cao)  │───┘
+        ┌─── Chu kỳ bit = 1/Baud Rate ───┐
+        │                                │
+        ▼                                ▼
+  ┌─────┐     ┌─────┐     ┌─────┐     ┌─────┐     ┌─────┐     ┌─────────────────────
+  │     │     │     │     │     │     │     │     │     │     │
+──┘     └─────┘     └─────┘     └─────┘     └─────┘     └─────┘
+  Idle  Start   D0     D1     D2     D3     D4     D5     D6     D7    Stop    Idle
+  (1)    (0)                    (8 Bit Dữ Liệu - LSB trước)           (1)      (1)
+
+  CAO  ────────────────────────────────────────────────────────────────────────────
+  (1)                                                                              
+        ┌─────┐                                                       ┌───────────
+        │     │                                                       │
+  THẤP  │     └─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─┘
+  (0) ──┘           │ D0  │ D1  │ D2  │ D3  │ D4  │ D5  │ D6  │ D7  │
+                    └─────┴─────┴─────┴─────┴─────┴─────┴─────┴─────┘
+        │           │                                           │     │
+        │           └────────────── 8 Bit Dữ Liệu ──────────────┘     │
+        │                                                             │
+        └── Bit Start (luôn THẤP/0)                    Bit Stop ──────┘
+                                                       (luôn CAO/1)
+
+Thời Gian Khung Chi Tiết:
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                  │
+│  IDLE ─────┐                                                         ┌───── IDLE│
+│  (CAO)     │                                                         │   (CAO)  │
+│            │    ┌───┐   ┌───┐       ┌───┐   ┌───┐   ┌───┐   ┌───┐   │          │
+│            │    │   │   │   │       │   │   │   │   │   │   │   │   │          │
+│            └────┘   └───┘   └───────┘   └───┘   └───┘   └───┘   └───┘          │
+│            Start  D0    D1    D2    D3    D4    D5    D6    D7   Stop          │
+│            (THẤP) (1)   (0)   (1)   (0)   (1)   (0)   (1)   (0)  (CAO)          │
+│                                                                                  │
+│  Ví dụ: Truyền 0x55 = 01010101 (nhị phân)                                       │
+│                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+Điểm Chính:
+- Trạng thái nghỉ: Đường dây ở mức CAO (logic 1)
+- Bit start: Cạnh xuống từ CAO sang THẤP (logic 0) - đánh dấu bắt đầu khung
+- Bit dữ liệu: 8 bit được truyền LSB trước, có thể CAO hoặc THẤP
+- Bit stop: Trở về mức CAO (logic 1) - đánh dấu kết thúc khung
+- Bit parity tùy chọn có thể được chèn trước bit stop
 ```
 
 ### 3.2 Tốc Độ Baud Và Thời Gian
@@ -817,16 +888,85 @@ Idle ───┐   ┌───────┬───────┬───
 | Baud Rate | Chu kỳ bit (µs) | Thời gian byte (8N1) | Bytes/Giây |
 |-----------|-----------------|----------------------|------------|
 | 9600 | 104.167 | 1.042 ms | ~960 |
+| 19200 | 52.083 | 521 µs | ~1920 |
+| 38400 | 26.042 | 260 µs | ~3840 |
+| 57600 | 17.361 | 174 µs | ~5760 |
 | 115200 | 8.681 | 86.8 µs | ~11520 |
+| 230400 | 4.340 | 43.4 µs | ~23040 |
+| 460800 | 2.170 | 21.7 µs | ~46080 |
 | 921600 | 1.085 | 10.85 µs | ~92160 |
 
 ### 3.3 Tạo Baud Rate
+
+Dự án sử dụng tạo baud rate động trong `baud_pulse_dynamic.vhd`:
 
 ```
 Công thức: Bộ chia Baud = CLK_FREQ / BAUD_RATE
 
 Ví dụ ở clock 50 MHz, baud 115200:
 Bộ chia = 50,000,000 / 115,200 = 434 chu kỳ clock mỗi bit
+
+Triển khai dựa trên bộ đếm:
+- Bộ đếm tăng mỗi chu kỳ clock
+- Khi bộ đếm đạt đến bộ chia, tạo xung và reset
+- Xung kích hoạt lấy mẫu/truyền bit
+```
+
+**Triển Khai Trong Dự Án:** `baud_pulse_dynamic.vhd`
+```vhdl
+-- Logic đơn giản hóa
+PROCESS(CLK)
+BEGIN
+    IF rising_edge(CLK) THEN
+        IF counter >= divisor THEN
+            counter <= 0;
+            baud_pulse <= '1';
+        ELSE
+            counter <= counter + 1;
+            baud_pulse <= '0';
+        END IF;
+    END IF;
+END PROCESS;
+```
+
+### 3.4 Lấy Mẫu Oversampling Cho Nhận Dữ Liệu
+
+Bộ nhận UART sử dụng lấy mẫu 16x để phát hiện chính xác ranh giới bit:
+
+```
+                    ┌─────────── 16 mẫu mỗi bit ───────────┐
+                    │  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16  │
+Chu kỳ bit:         ╔═══════════════════════════════════════════════════╗
+                    ║                                                   ║
+                    ║        Lấy mẫu ở giữa (mẫu 8-9)                   ║
+                    ║               ↓                                   ║
+                    ║           ████████                                ║
+                    ╚═══════════════════════════════════════════════════╝
+
+Lợi ích:
+- Phát hiện cạnh bit start chính xác hơn
+- Lấy mẫu dữ liệu ở giữa bit (điểm ổn định nhất)
+- Chịu được sự khác biệt tần số clock (±3%)
+```
+
+**Triển Khai Trong Dự Án:** `os_pulse_dynamic.vhd`
+- Tạo 16 xung mỗi chu kỳ bit
+- Được sử dụng bởi `uart_rx_core_dynamic.vhd` để lấy mẫu
+
+### 3.5 Tính Toán Parity
+
+```
+Dữ liệu: 0x55 = 01010101 (nhị phân)
+
+Parity Chẵn: Số bit 1 phải là chẵn
+- Số bit 1 trong dữ liệu: 4 (đã chẵn)
+- Bit parity: 0
+- Truyền: 01010101 + 0 = 010101010
+
+Parity Lẻ: Số bit 1 phải là lẻ
+- Số bit 1 trong dữ liệu: 4 (chẵn, cần lẻ)
+- Bit parity: 1
+- Truyền: 01010101 + 1 = 010101011
 ```
 
 ---
@@ -854,7 +994,29 @@ Bộ chia = 50,000,000 / 115,200 = 434 chu kỳ clock mỗi bit
 | Dao động điện áp | ±3V đến ±15V | ±2V đến ±6V |
 | Khoảng cách tối đa | 15 m | 1200 m |
 | Tốc độ tối đa | 20 kbps | 10 Mbps |
-| Chống nhiễu | Thấp | Cao |
+| Số bộ thu tối đa | 1 | 10 |
+| Chống nhiễu | Thấp | Cao (CMRR >40dB) |
+
+### 4.3 Cấu Trúc Kết Nối
+
+```
+Điểm-Điểm (Dự Án Này):
+
+  Driver ─────────TX+──────────────────RX+─────────── Receiver
+  (FPGA)  ─────────TX-──────────────────RX-─────────── (Thiết bị)
+          ─────────GND─────────────────GND───────────
+
+Đa Điểm (Khả năng RS-422):
+
+  Driver ─────────TX+──────┬───────────RX+───────── Receiver 1
+  (Master) ────────TX-─────┼───────────RX-─────────
+                           │
+                           ├───────────RX+───────── Receiver 2
+                           │───────────RX-─────────
+                           │
+                           └───────────RX+───────── Receiver N
+                            ───────────RX-─────────
+```
 
 ---
 
@@ -862,74 +1024,217 @@ Bộ chia = 50,000,000 / 115,200 = 434 chu kỳ clock mỗi bit
 
 ### 5.1 Sơ Đồ Khối Hệ Thống
 
-Dự án triển khai kiến trúc phân cấp:
-
 ```
-ETH_UART_system (Cấp cao nhất - ETH_UART.vhd)
-│
-├── ETHERNET_SUB_SYSTEM
-│   ├── GLOBAL_CLOCK_RESET (Tạo clock 50/100/125 MHz)
-│   ├── TEMAC_WRAPPER (MAC + RGMII)
-│   ├── ETHERNET_RX (Phân tích gói)
-│   └── ETHERNET_TX (Đóng gói)
-│
-├── CTR_WR_FIFO (Cắt 512-bit → 8-bit)
-│
-├── UART_CONFIG_CONTROLLER (Phân tích lệnh cấu hình)
-│
-├── UART_CONFIG_REGISTERS (Lưu tham số)
-│
-├── DRIVER_UART_TX_DYNAMIC
-│   ├── FIFO (Bộ đệm)
-│   ├── baud_pulse_dynamic (Tạo baud)
-│   └── uart_tx_core_dynamic (Tuần tự hóa)
-│
-├── DRIVER_UART_RX_DYNAMIC
-│   ├── os_pulse_dynamic (Lấy mẫu 16x)
-│   ├── uart_rx_core_dynamic (Giải tuần tự)
-│   └── FIFO (Bộ đệm)
-│
-├── PACKET_DATA (Đóng gói 8-bit → 512-bit)
-│
-└── ILA_CHECK (Debug)
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                              ETH_UART_system (Cấp Cao Nhất)                         │
+│                                    ETH_UART.vhd                                     │
+│                                                                                     │
+│  ┌─────────────────────────────────────────────────────────────────────────────┐   │
+│  │                         ETHERNET_SUB_SYSTEM                                  │   │
+│  │                      ETHERNET_SUB_SYSTEM.vhd                                 │   │
+│  │  ┌───────────────┐  ┌───────────────┐  ┌─────────────┐  ┌─────────────────┐ │   │
+│  │  │ GLOBAL_CLOCK  │  │ TEMAC_WRAPPER │  │ ETHERNET_RX │  │   ETHERNET_TX   │ │   │
+│  │  │    _RESET     │  │  (MAC+RGMII)  │  │ (Phân tích) │  │  (Đóng gói)     │ │   │
+│  │  │               │  │               │  │             │  │                 │ │   │
+│  │  │ Tạo ra:       │  │ Xilinx IP     │  │ Trích xuất: │  │ Xây dựng:       │ │   │
+│  │  │ - CLK_50      │  │ - AXI Stream  │  │ - Cổng UDP  │  │ - Header ETH    │ │   │
+│  │  │ - CLK_125     │  │ - RGMII I/O   │  │ - Payload   │  │ - Header IP     │ │   │
+│  │  │ - CLK_100     │  │               │  │ - Độ dài    │  │ - Header UDP    │ │   │
+│  │  └───────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘ │   │
+│  │        │                   │                  │                  ▲          │   │
+│  │        │ Clocks            │ AXI Stream       │ Dữ liệu 512-bit  │          │   │
+│  │        ▼                   ▼                  ▼                  │          │   │
+│  └─────────────────────────────────────────────────────────────────────────────┘   │
+│                                       │                             │               │
+│                      ┌────────────────┴────────────────┐           │               │
+│                      │  Bộ Phân Kênh Theo Cổng         │           │               │
+│                      │         (0xCC vs 0xDD)          │           │               │
+│                      └────────────────┬────────────────┘           │               │
+│                     ╱                 │                 ╲          │               │
+│                    ╱                  │                  ╲         │               │
+│   ┌───────────────────────┐ ┌─────────────────────┐ ┌──────────────────────┐      │
+│   │ UART_CONFIG_          │ │ UART_CONFIG_        │ │    CTR_WR_FIFO       │      │
+│   │ CONTROLLER            │ │ REGISTERS           │ │                      │      │
+│   │                       │ │                     │ │ Cắt 512-bit thành    │      │
+│   │ Phân tích gói cấu hình│ │ Lưu trữ:            │ │ byte UART 8-bit      │      │
+│   │ (Header, Lệnh,        │ │ - Baud Rate         │ │                      │      │
+│   │  Baud, Parity, v.v.)  │ │ - Chế độ Parity     │ │ Tính năng:           │      │
+│   │                       │ │ - Frame Bits        │ │ - Căn chỉnh byte     │      │
+│   │ Tạo gói phản hồi      │ │ - Data Depth        │ │ - Khoảng an toàn     │      │
+│   │ trạng thái            │ │                     │ │ - Kiểm tra FIFO đầy  │      │
+│   └───────────────────────┘ └─────────┬───────────┘ └──────────┬───────────┘      │
+│            │                          │                        │                   │
+│            │ Cấu hình                 │ Tham số                │ WR_EN + Dữ liệu   │
+│            ▼                          ▼                        ▼                   │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                        DRIVER_UART_TX_DYNAMIC                           │      │
+│   │                       driver_uart_tx_dynamic.vhd                        │      │
+│   │  ┌─────────────┐    ┌─────────────────────┐    ┌─────────────────────┐ │      │
+│   │  │    FIFO     │───►│  baud_pulse_dynamic │───►│ uart_tx_core_dynamic│─┼──────┼──► TX_RS422
+│   │  │  (Bộ đệm)   │    │  (Tạo Baud Rate)    │    │  (Tuần tự hóa)      │ │      │
+│   │  └─────────────┘    └─────────────────────┘    └─────────────────────┘ │      │
+│   └─────────────────────────────────────────────────────────────────────────┘      │
+│                                                                                     │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                        DRIVER_UART_RX_DYNAMIC                           │      │
+│   │                       driver_uart_rx_dynamic.vhd                        │      │
+│   │  ┌─────────────────────┐    ┌─────────────────────┐    ┌─────────────┐ │      │
+│   │  │  os_pulse_dynamic   │───►│ uart_rx_core_dynamic│───►│    FIFO     │ │◄─────┼── RX_RS422
+│   │  │  (Lấy mẫu 16x)      │    │  (Giải tuần tự)     │    │  (Bộ đệm)   │ │      │
+│   │  └─────────────────────┘    └─────────────────────┘    └─────────────┘ │      │
+│   └───────────────────────────────────────────────────────────┬─────────────┘      │
+│                                                               │                     │
+│                                                               ▼                     │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                            PACKET_DATA                                  │      │
+│   │                          PACKET_DATA.vhd                                │      │
+│   │                                                                         │      │
+│   │  Đóng gói byte UART 8-bit thành gói Ethernet 512-bit                   │      │
+│   │  Tính năng:                                                             │      │
+│   │  - Timeout 5ms cho gói không đầy đủ                                     │      │
+│   │  - Hỗ trợ độ dài thay đổi                                               │      │
+│   │  - Bảo toàn ranh giới byte                                              │      │
+│   └───────────────────────────────────────────────────────────┬─────────────┘      │
+│                                                               │                     │
+│                                                               ▼                     │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                           ETH TX MUX                                    │      │
+│   │                                                                         │      │
+│   │  Chọn giữa:                                                             │      │
+│   │  - Gói phản hồi cấu hình (từ UART_CONFIG_CONTROLLER)                    │      │
+│   │  - Gói dữ liệu (từ PACKET_DATA)                                         │──────┘
+│   │                                                                         │
+│   └─────────────────────────────────────────────────────────────────────────┘
+│                                                                                     │
+│   ┌─────────────────────────────────────────────────────────────────────────┐      │
+│   │                            ILA_CHECK                                    │      │
+│   │                         (Probe Gỡ Lỗi)                                  │      │
+│   └─────────────────────────────────────────────────────────────────────────┘      │
+└─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## 6. Phân Tích Module Dự Án
 
-### 6.1 CTR_WR_FIFO (Bộ Phân Mảnh Dữ Liệu)
+### 6.1 ETH_UART_system (Cấp Cao Nhất)
+
+**File:** `ETH_UART.vhd`
+
+**Mục đích:** Tích hợp hệ thống chính và định tuyến dữ liệu
+
+**Chức năng chính:**
+1. Phân phối clock và reset
+2. Phân kênh gói tin theo cổng (0xCC vs 0xDD)
+3. Ghép kênh Ethernet TX (phản hồi cấu hình vs dữ liệu)
+4. Khởi tạo và kết nối các module
+
+**Tín hiệu quan trọng:**
+```vhdl
+-- Phân kênh theo cổng
+is_config_packet <= '1' WHEN UDP_DEST_PORT = x"00CC" ELSE '0';
+is_data_packet   <= '1' WHEN UDP_DEST_PORT = x"00DD" ELSE '0';
+
+-- Ghép kênh TX
+DATA_TO_ETH_TX <= cfg_response_packet WHEN cfg_status_valid = '1' ELSE
+                  packet_data_to_eth;
+```
+
+### 6.2 ETHERNET_SUB_SYSTEM
+
+**File:** `ETHERNET_SUB_SYSTEM.vhd`
+
+**Bao gồm:**
+- GLOBAL_CLOCK_RESET: Tạo clock (50/100/125 MHz)
+- TEMAC_WRAPPER: Lõi MAC với giao diện RGMII
+- ETHERNET_RX: Bộ phân tích gói UDP
+- ETHERNET_TX: Bộ đóng gói UDP
+- AXI Stream interconnects (chuyển đổi 512-bit ↔ 8-bit)
+
+### 6.3 CTR_WR_FIFO (Bộ Phân Mảnh Dữ Liệu)
 
 **File:** `CTR_WR_FIFO.vhd`
 
 **Mục đích:** Cắt dữ liệu Ethernet 512-bit thành các byte UART 8-bit
 
+**Máy trạng thái:**
+```
+IDLE ──► WRITE_PROCESS ──► FINISH ──► RELOAD ──► IDLE
+  │           │               │          │
+  │ DATA_NEW  │ Xử lý         │ Xong     │ Sẵn sàng
+  │ nhận được │ các byte      │          │ cho beat tiếp
+  └───────────┴───────────────┴──────────┴──────────
+```
+
 **Tính năng chính:**
 - Cắt thẳng theo byte (luôn bước 8-bit)
-- Khoảng trống an toàn giữa các lần ghi
+- Khoảng trống an toàn giữa các lần ghi (ngăn tràn FIFO)
 - Tín hiệu BUSY cho điều khiển luồng backpressure
 
-### 6.2 PACKET_DATA (Bộ Đóng Gói Dữ Liệu)
+### 6.4 PACKET_DATA (Bộ Đóng Gói Dữ Liệu)
 
 **File:** `PACKET_DATA.vhd`
 
 **Mục đích:** Đóng gói các byte UART 8-bit thành gói Ethernet 512-bit
 
 **Tính năng chính:**
-- Timeout 5ms: Tự động gửi gói tin không đầy đủ
+- Timeout 5ms: Tự động gửi gói tin không đầy đủ nếu không có dữ liệu mới
 - Hỗ trợ độ dài thay đổi: 1-64 byte payload
-- Bảo toàn ranh giới byte
+- Bảo toàn ranh giới byte cho PC phân tích
 
-### 6.3 DRIVER_UART_TX_DYNAMIC
+**Tính toán Timeout:**
+```vhdl
+CONSTANT TIMEOUT_5MS : INTEGER := 250_000;  -- Ở 50 MHz
+-- 5ms = 5,000,000 ns
+-- Chu kỳ clock = 20 ns
+-- Đếm = 5,000,000 / 20 = 250,000
+```
+
+### 6.5 DRIVER_UART_TX_DYNAMIC
 
 **File:** `driver_uart_tx_dynamic.vhd`
 
 **Mục đích:** Bộ phát UART với FIFO tích hợp
 
+**Máy trạng thái:**
+```
+IDLE ──► FETCH_FIFO ──► WAIT_DATA ──► HANDSHAKE_START ──► WAIT_FINISH
+  │          │             │               │                  │
+  │ FIFO     │ Yêu cầu     │ Chờ           │ Bắt đầu TX       │ TX xong
+  │ không    │ đọc         │ độ trễ        │ bắt tay          │
+  │ rỗng     │             │               │                  │
+  └──────────┴─────────────┴───────────────┴──────────────────┘
+```
+
 **Cơ chế khởi động an toàn:**
 ```vhdl
 CONSTANT SAFE_WAIT_CYCLES : INTEGER := CLK_FREQ / 100;  -- 10ms
 -- Ngăn truyền do nhiễu sau reset
+```
+
+### 6.6 DRIVER_UART_RX_DYNAMIC
+
+**File:** `driver_uart_rx_dynamic.vhd`
+
+**Mục đích:** Bộ nhận UART với FIFO tích hợp
+
+**Các thành phần:**
+1. `os_pulse_dynamic`: Tạo xung lấy mẫu 16x
+2. `uart_rx_core_dynamic`: Bộ giải tuần tự với phát hiện bit start
+3. `FIFO`: Bộ đệm nhận
+
+### 6.7 UART_CONFIG_CONTROLLER
+
+**File:** `UART_CONFIG_CONTROLLER.vhd`
+
+**Mục đích:** Phân tích lệnh cấu hình và tạo phản hồi
+
+**Xử lý giao thức:**
+```vhdl
+-- Các loại lệnh
+CONSTANT CMD_SET   : std_logic_vector := x"01";  -- Áp dụng cấu hình
+CONSTANT CMD_GET   : std_logic_vector := x"02";  -- Đọc cấu hình
+CONSTANT CMD_RESET : std_logic_vector := x"03";  -- Reset về mặc định
 ```
 
 ---
@@ -939,43 +1244,90 @@ CONSTANT SAFE_WAIT_CYCLES : INTEGER := CLK_FREQ / 100;  -- 10ms
 ### 7.1 Đường Downlink (PC → Thiết Bị UART)
 
 ```
-PC gửi gói UDP đến cổng 0xDD
-        │
-        ▼
-PHY RGMII nhận và gửi đến MAC
-        │
-        ▼
-ETHERNET_RX phân tích gói
-        │
-        ▼
-Bộ phân kênh cổng định tuyến đến CTR_WR_FIFO
-        │
-        ▼
-CTR_WR_FIFO cắt dữ liệu (512-bit → 8-bit)
-        │
-        ▼
-DRIVER_UART_TX truyền qua TX_RS422
+Bước 1: PC gửi gói UDP đến cổng 0xDD
+┌─────────────────────────────────────────────────────────────────┐
+│ Header ETH │ Header IP │ Header UDP │ Payload (dữ liệu UART)    │
+│            │           │ Cổng=0xDD  │                           │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 2: PHY RGMII nhận và gửi đến MAC
+┌─────────────────────────────────────────────────────────────────┐
+│ TEMAC_WRAPPER nhận AXI Stream 8-bit                              │
+│ axis_interconnect_8_512 chuyển đổi sang 512-bit                  │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 3: ETHERNET_RX phân tích gói
+┌─────────────────────────────────────────────────────────────────┐
+│ Trích xuất: Cổng UDP (0xDD), Độ dài payload, Dữ liệu payload    │
+│ Đầu ra: DATA_FROM_ETH_RX (512-bit), COUNT_BYTE, UDP_DEST_PORT   │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 4: Bộ phân kênh cổng định tuyến đến CTR_WR_FIFO
+┌─────────────────────────────────────────────────────────────────┐
+│ Phát hiện cổng 0xDD → s_data_fifo_enable = '1'                   │
+│ Dữ liệu định tuyến đến CTR_WR_FIFO                               │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 5: CTR_WR_FIFO cắt dữ liệu
+┌─────────────────────────────────────────────────────────────────┐
+│ Đầu vào 512-bit → Đầu ra 8-bit (từng byte một)                   │
+│ Ghi vào UART TX FIFO                                             │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 6: DRIVER_UART_TX truyền
+┌─────────────────────────────────────────────────────────────────┐
+│ FIFO → Xung baud → Lõi TX → Chân TX_RS422                        │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ### 7.2 Đường Uplink (Thiết Bị UART → PC)
 
 ```
-Thiết bị bên ngoài gửi dữ liệu UART
-        │
-        ▼
-DRIVER_UART_RX nhận (RX_RS422)
-        │
-        ▼
-PACKET_DATA đóng gói (8-bit → 512-bit)
-        │
-        ▼
-ETH TX MUX chọn
-        │
-        ▼
-ETHERNET_TX xây dựng gói
-        │
-        ▼
-TEMAC truyền qua RGMII đến PC
+Bước 1: Thiết bị bên ngoài gửi dữ liệu UART
+┌─────────────────────────────────────────────────────────────────┐
+│ Chân RX_RS422 nhận dữ liệu nối tiếp                              │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 2: DRIVER_UART_RX nhận
+┌─────────────────────────────────────────────────────────────────┐
+│ Lấy mẫu → Giải tuần tự → FIFO                                    │
+│ Mỗi byte được lưu trong RX FIFO                                  │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 3: PACKET_DATA đóng gói
+┌─────────────────────────────────────────────────────────────────┐
+│ Đọc byte từ FIFO                                                 │
+│ Đóng gói thành khối 512-bit                                      │
+│ Kích hoạt khi: 64 byte nhận được HOẶC timeout 5ms                │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 4: ETH TX MUX chọn
+┌─────────────────────────────────────────────────────────────────┐
+│ packet_wr_fifo_eth = '1' → Chọn đầu ra PACKET_DATA               │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 5: ETHERNET_TX xây dựng gói
+┌─────────────────────────────────────────────────────────────────┐
+│ Thêm: Header Ethernet, Header IP, Header UDP (cổng 0xDD)         │
+│ Tính toán: Checksums, độ dài                                     │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+Bước 6: TEMAC truyền
+┌─────────────────────────────────────────────────────────────────┐
+│ axis_interconnect_512_8 chuyển đổi sang 8-bit                    │
+│ TEMAC_WRAPPER truyền qua RGMII                                   │
+│ PC nhận gói UDP trên cổng 0xDD                                   │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -989,10 +1341,20 @@ TEMAC truyền qua RGMII đến PC
 | CLK_50 | 50 MHz | GLOBAL_CLOCK_RESET | Logic hệ thống, UART |
 | CLK_125 | 125 MHz | GLOBAL_CLOCK_RESET | Ethernet MAC, RGMII |
 | CLK_100 | 100 MHz | GLOBAL_CLOCK_RESET | AXI interconnects |
+| RGMII_RXC | 125 MHz | PHY bên ngoài | Đường nhận |
 
 ### 8.2 Vượt Qua Miền Clock
 
-Dự án sử dụng AXI interconnects của Xilinx để vượt qua miền clock an toàn.
+Dự án sử dụng AXI interconnects của Xilinx để vượt qua miền clock an toàn:
+
+```
+Miền ETH (125 MHz)          Miền Hệ Thống (50 MHz)
+        │                              │
+        │   ┌─────────────────────┐    │
+        └──►│  AXI Async FIFO     │────┘
+            │  (Vượt Clock)       │
+            └─────────────────────┘
+```
 
 ---
 
@@ -1004,13 +1366,29 @@ Dự án sử dụng AXI interconnects của Xilinx để vượt qua miền clo
 ETHERNET_RX ──DATA_NEW──► CTR_WR_FIFO ──WR_EN──► UART TX FIFO
                                │                      │
                           ◄──BUSY──               FIFO_FULL
+                               │                      │
+                               └──────────────────────┘
+```
+
+**Triển khai trong CTR_WR_FIFO:**
+```vhdl
+BUSY <= '1' WHEN (state = WRITE_PROCESS OR state = FINISH) ELSE '0';
 ```
 
 Khi BUSY là cao, ETHERNET_RX tạm dừng đầu ra dữ liệu.
 
 ### 9.2 Bảo Vệ FIFO Đầy
 
-Chỉ ghi khi FIFO chưa đầy để ngăn mất dữ liệu.
+**Trong CTR_WR_FIFO:**
+```vhdl
+-- Chỉ ghi khi FIFO chưa đầy
+IF FIFO_FULL = '0' THEN
+    WR_EN_FIFO <= '1';
+    -- Ghi dữ liệu
+ELSE
+    -- Chờ, không ghi
+END IF;
+```
 
 ---
 
@@ -1026,7 +1404,18 @@ Chỉ ghi khi FIFO chưa đầy để ngăn mất dữ liệu.
 
 **Tỷ lệ tốc độ:** Ethernet nhanh hơn UART ~1,360 lần ở baud rate tối đa.
 
-### 10.2 Kích Thước Bộ Đệm
+### 10.2 Phân Tích Độ Trễ
+
+| Phân đoạn đường | Độ trễ điển hình |
+|-----------------|------------------|
+| PC → Ethernet PHY | ~1 µs |
+| PHY → MAC | ~100 ns |
+| MAC → Bộ phân tích | ~200 ns |
+| Bộ phân tích → UART TX FIFO | ~100 ns |
+| UART TX (mỗi byte @ 115200) | ~87 µs |
+| **Tổng (1 byte)** | ~88 µs |
+
+### 10.3 Kích Thước Bộ Đệm
 
 | Bộ đệm | Kích thước | Mục đích |
 |--------|------------|----------|
