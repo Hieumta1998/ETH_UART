@@ -86,12 +86,19 @@ UART (Universal Asynchronous Receiver/Transmitter) is a serial communication pro
 
 Example UART transmission at 115200 baud:
 ```
-Idle ──┐    ┌──┬──┬──┬──┬──┬──┬──┬──┬──┬──┐    ┌── Idle
-       │    │St│D0│D1│D2│D3│D4│D5│D6│D7│Sp│    │
-       └────┴──┴──┴──┴──┴──┴──┴──┴──┴──┴──┘    
-             │   (8 data bits)        │  │
-          Start                    Data Stop
-           Bit                     Bits  Bit
+  IDLE ─────┐                                                         ┌───── IDLE
+  (HIGH)    │                                                         │   (HIGH)
+            │    ┌───┐   ┌───┐       ┌───┐   ┌───┐   ┌───┐   ┌───┐   │
+            │    │   │   │   │       │   │   │   │   │   │   │   │   │
+            └────┘   └───┘   └───────┘   └───┘   └───┘   └───┘   └───┘
+            Start  D0    D1    D2    D3    D4    D5    D6    D7   Stop
+            (LOW)  (1)   (0)   (1)   (0)   (1)   (0)   (1)   (0)  (HIGH)
+
+Key Points:
+- Idle state: Line stays HIGH (logic 1)
+- Start bit: Falling edge from HIGH to LOW (logic 0) - marks frame start
+- Data bits: 8 bits transmitted LSB first
+- Stop bit: Returns to HIGH (logic 1) - marks frame end
 ```
 
 ### 2.3 What is RS-422?
@@ -969,6 +976,23 @@ UART (Bộ Thu Phát Không Đồng Bộ Đa Năng) là một giao thức truy�
 - **Không đồng bộ**: Không có tín hiệu clock chia sẻ giữa các thiết bị
 - **Nối tiếp**: Dữ liệu được gửi từng bit một
 - **Tham số**: Baud rate, data bits, parity, stop bits
+
+Ví dụ truyền UART ở 115200 baud:
+```
+  IDLE ─────┐                                                         ┌───── IDLE
+  (CAO)     │                                                         │   (CAO)
+            │    ┌───┐   ┌───┐       ┌───┐   ┌───┐   ┌───┐   ┌───┐   │
+            │    │   │   │   │       │   │   │   │   │   │   │   │   │
+            └────┘   └───┘   └───────┘   └───┘   └───┘   └───┘   └───┘
+            Start  D0    D1    D2    D3    D4    D5    D6    D7   Stop
+            (THẤP) (1)   (0)   (1)   (0)   (1)   (0)   (1)   (0)  (CAO)
+
+Điểm chính:
+- Trạng thái nghỉ: Đường dây ở mức CAO (logic 1)
+- Bit start: Cạnh xuống từ CAO sang THẤP (logic 0) - đánh dấu bắt đầu khung
+- Bit dữ liệu: 8 bit được truyền LSB trước
+- Bit stop: Trở về mức CAO (logic 1) - đánh dấu kết thúc khung
+```
 
 ### 2.3 RS-422 Là Gì?
 
