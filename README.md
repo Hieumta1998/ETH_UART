@@ -1,4 +1,4 @@
-# ETH Bridge
+# ETH_UART Converter
 
 **Author:** TRI HIEU LE  
 **Project Date:** 2025/11/23
@@ -9,7 +9,7 @@
 
 ## 📖 Overview
 
-This project is a complete Ethernet to UART (RS-422) Bridge system, including both hardware (FPGA) and software (Qt Desktop Application). It enables bidirectional data transmission between Ethernet network and UART devices with dynamic configuration support.
+This project is a complete Ethernet to UART (RS-422) Converter system, including both hardware (FPGA) and software (Qt Desktop Application). It enables bidirectional data transmission between Ethernet network and UART devices with dynamic configuration support.
 
 ## 🎯 Key Features
 
@@ -26,8 +26,8 @@ This project is a complete Ethernet to UART (RS-422) Bridge system, including bo
 ## 📁 Project Structure
 
 ```
-ETH_Bridge/
-├── ETH_UART/                    # FPGA Hardware (internal name)
+ETH_UART/
+├── ETH_UART/                    # FPGA Hardware
 │   ├── Sources/                 # VHDL Source files
 │   │   ├── ETH_UART.vhd        # Top-level module
 │   │   ├── CORE/               # Core modules
@@ -178,7 +178,7 @@ This project is provided for educational and research purposes.
 
 ## 📖 Tổng Quan
 
-Dự án này là hệ thống Cầu Nối Ethernet sang UART (RS-422) hoàn chỉnh, bao gồm cả phần cứng (FPGA) và phần mềm (Ứng dụng Desktop Qt). Hệ thống cho phép truyền dữ liệu hai chiều giữa mạng Ethernet và các thiết bị UART với hỗ trợ cấu hình động.
+Dự án này là hệ thống Bộ Chuyển Đổi Ethernet sang UART (RS-422) hoàn chỉnh, bao gồm cả phần cứng (FPGA) và phần mềm (Ứng dụng Desktop Qt). Hệ thống cho phép truyền dữ liệu hai chiều giữa mạng Ethernet và các thiết bị UART với hỗ trợ cấu hình động.
 
 ## 🎯 Tính Năng Chính
 
@@ -195,8 +195,8 @@ Dự án này là hệ thống Cầu Nối Ethernet sang UART (RS-422) hoàn ch�
 ## 📁 Cấu Trúc Dự Án
 
 ```
-ETH_Bridge/
-├── ETH_UART/                    # Phần cứng FPGA (tên nội bộ)
+ETH_UART/
+├── ETH_UART/                    # Phần cứng FPGA
 │   ├── Sources/                 # File mã nguồn VHDL
 │   │   ├── ETH_UART.vhd        # Module cấp cao nhất
 │   │   ├── CORE/               # Các module lõi
