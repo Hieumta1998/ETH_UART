@@ -1,7 +1,7 @@
 # Project Structure
 
 **Author:** TRI HIEU LE  
-**Project:** ETH_UART Converter
+**Project:** ETH Bridge (Ethernet to UART Bridge)
 
 ---
 
@@ -10,14 +10,14 @@
 ## 📁 Directory Tree
 
 ```
-ETH_UART/
+ETH_Bridge/
 │
 ├── 📄 README.md                      # Main documentation
 ├── 📄 STRUCTURE.md                   # This file
 ├── 📄 PRACTICAL_GUIDE.md             # Practical guide
 ├── 📄 THEORY.md                      # Theory document
 │
-├── 📂 ETH_UART/                      # FPGA Hardware Project
+├── 📂 ETH_UART/                      # FPGA Hardware Project (internal name)
 │   │
 │   ├── 📂 Sources/                   # VHDL Source Code
 │   │   │
@@ -218,14 +218,14 @@ Estimated resource usage on Artix-7 (xc7a35t):
 ## 📁 Cây Thư Mục
 
 ```
-ETH_UART/
+ETH_Bridge/
 │
 ├── 📄 README.md                      # Tài liệu chính
 ├── 📄 STRUCTURE.md                   # File này
 ├── 📄 PRACTICAL_GUIDE.md             # Hướng dẫn thực hành
 ├── 📄 THEORY.md                      # Tài liệu lý thuyết
 │
-├── 📂 ETH_UART/                      # Dự án phần cứng FPGA
+├── 📂 ETH_UART/                      # Dự án phần cứng FPGA (tên nội bộ)
 │   │
 │   ├── 📂 Sources/                   # Mã nguồn VHDL
 │   │   │

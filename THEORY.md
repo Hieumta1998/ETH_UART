@@ -1,7 +1,7 @@
 # Theory and Concepts - In-Depth Technical Guide
 
 **Author:** TRI HIEU LE  
-**Project:** ETH_UART Converter
+**Project:** ETH Bridge (Ethernet to UART Bridge)
 
 ---
 
@@ -24,15 +24,15 @@
 
 ## 1. Introduction
 
-### 1.1 Purpose of Protocol Converters
+### 1.1 Purpose of Protocol Bridges
 
-Protocol converters bridge different communication standards, enabling:
+Protocol bridges connect different communication standards, enabling:
 - Legacy device integration with modern networks
 - Industrial automation connectivity
 - Remote monitoring and control
 - Data acquisition from diverse sources
 
-### 1.2 Why FPGA for Protocol Conversion?
+### 1.2 Why FPGA for Protocol Bridging?
 
 | Feature | FPGA Advantage | MCU Limitation |
 |---------|----------------|----------------|
@@ -763,15 +763,15 @@ END IF;
 
 ## 1. Giới Thiệu
 
-### 1.1 Mục Đích Của Bộ Chuyển Đổi Giao Thức
+### 1.1 Mục Đích Của Cầu Nối Giao Thức
 
-Bộ chuyển đổi giao thức kết nối các chuẩn truyền thông khác nhau, cho phép:
+Cầu nối giao thức kết nối các chuẩn truyền thông khác nhau, cho phép:
 - Tích hợp thiết bị cũ với mạng hiện đại
 - Kết nối tự động hóa công nghiệp
 - Giám sát và điều khiển từ xa
 - Thu thập dữ liệu từ các nguồn đa dạng
 
-### 1.2 Tại Sao FPGA Cho Chuyển Đổi Giao Thức?
+### 1.2 Tại Sao FPGA Cho Cầu Nối Giao Thức?
 
 | Tính năng | Ưu điểm FPGA | Hạn chế MCU |
 |-----------|--------------|-------------|

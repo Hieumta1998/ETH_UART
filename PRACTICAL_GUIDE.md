@@ -1,7 +1,7 @@
 # Practical Guide - Detailed Implementation Guide
 
 **Author:** TRI HIEU LE  
-**Project:** ETH_UART Converter
+**Project:** ETH Bridge (Ethernet to UART Bridge)
 
 ---
 
@@ -28,14 +28,14 @@
 
 ### 1.1 What is this System?
 
-This ETH_UART Converter is a hardware device that translates data between two different communication protocols:
+This ETH Bridge is a hardware device that translates data between two different communication protocols:
 
 - **Ethernet (ETH)**: Fast network communication (1 Gbps) used by computers
 - **UART (RS-422)**: Serial communication (up to 921600 baud) used by industrial devices
 
 ### 1.2 Why Do We Need This?
 
-Many industrial devices (sensors, controllers, PLCs) use UART/RS-422 communication. This converter allows you to:
+Many industrial devices (sensors, controllers, PLCs) use UART/RS-422 communication. This bridge allows you to:
 
 1. **Control UART devices from your computer** via Ethernet
 2. **Monitor data from UART devices** on your computer screen
@@ -46,7 +46,7 @@ Many industrial devices (sensors, controllers, PLCs) use UART/RS-422 communicati
 ```
 ┌──────────────────┐                    ┌─────────────────────────┐                    ┌──────────────────┐
 │                  │   Ethernet Cable   │                         │   RS-422 Cable     │                  │
-│   Your Computer  │◄──────────────────►│   FPGA Converter Board  │◄──────────────────►│   UART Device    │
+│   Your Computer  │◄──────────────────►│   FPGA Bridge Board     │◄──────────────────►│   UART Device    │
 │   (PC/Laptop)    │   (Fast, 1 Gbps)   │   (The magic happens    │   (Slower, Serial) │   (Sensor, PLC)  │
 │                  │                    │    here!)               │                    │                  │
 └──────────────────┘                    └─────────────────────────┘                    └──────────────────┘
@@ -933,14 +933,14 @@ GENERIC (
 
 ### 1.1 Hệ Thống Này Là Gì?
 
-Bộ Chuyển Đổi ETH_UART này là một thiết bị phần cứng dịch dữ liệu giữa hai giao thức truyền thông khác nhau:
+Cầu Nối ETH Bridge này là một thiết bị phần cứng dịch dữ liệu giữa hai giao thức truyền thông khác nhau:
 
 - **Ethernet (ETH)**: Truyền thông mạng nhanh (1 Gbps) được máy tính sử dụng
 - **UART (RS-422)**: Truyền thông nối tiếp (tới 921600 baud) được thiết bị công nghiệp sử dụng
 
 ### 1.2 Tại Sao Chúng Ta Cần Điều Này?
 
-Nhiều thiết bị công nghiệp (cảm biến, bộ điều khiển, PLC) sử dụng truyền thông UART/RS-422. Bộ chuyển đổi này cho phép bạn:
+Nhiều thiết bị công nghiệp (cảm biến, bộ điều khiển, PLC) sử dụng truyền thông UART/RS-422. Cầu nối này cho phép bạn:
 
 1. **Điều khiển thiết bị UART từ máy tính** qua Ethernet
 2. **Giám sát dữ liệu từ thiết bị UART** trên màn hình máy tính
@@ -951,7 +951,7 @@ Nhiều thiết bị công nghiệp (cảm biến, bộ điều khiển, PLC) s�
 ```
 ┌──────────────────┐                    ┌─────────────────────────┐                    ┌──────────────────┐
 │                  │   Cáp Ethernet     │                         │   Cáp RS-422       │                  │
-│   Máy Tính       │◄──────────────────►│   Bo Chuyển Đổi FPGA    │◄──────────────────►│   Thiết Bị UART  │
+│   Máy Tính       │◄──────────────────►│   Bo Cầu Nối FPGA       │◄──────────────────►│   Thiết Bị UART  │
 │   (PC/Laptop)    │   (Nhanh, 1 Gbps)  │   (Phép màu xảy ra      │   (Chậm hơn, Nối   │   (Cảm biến,     │
 │                  │                    │    ở đây!)              │   tiếp)            │   PLC)           │
 └──────────────────┘                    └─────────────────────────┘                    └──────────────────┘
